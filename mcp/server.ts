@@ -30,7 +30,7 @@ export function createServer(tools: Tools): McpServer {
         'カレンダーの、期間内の予定・タイムブロックを、繰り返しを展開して返す。祝日と記念日も返す（holidays・observances）。' +
         '各回には、ワークスペースの名前（workspaceName）が付く。タイムブロックは、ワークスペースがない（null）。' +
         '更新・削除では、各回の seriesId・occurrenceDate・recurring を使う。' +
-        '日付は日本時間の YYYY-MM-DD、時刻は日本時間の HH:MM。期間は最大 366 日。' +
+        '日付は日本時間の YYYY-MM-DD、時刻は日本時間の HH:MM。期間は最大 31 日。長い期間は、区切って何回かに分けて呼ぶ。' +
         '予定のまとめ（サマリ）は、この結果から作る。',
       inputSchema: listEventsInputSchema,
       annotations: { readOnlyHint: true },
