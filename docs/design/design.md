@@ -4,7 +4,7 @@
 | --- | --- |
 | 版 | 3.17（確定。変更は[changelog.md](changelog.md)） |
 | 作成日 | 2026-10-19 |
-| 元にした要件 | [要件定義書 v1.11](../requirements/requirements.md) |
+| 元にした要件 | [要件定義書 v1.12](../requirements/requirements.md) |
 
 要件定義書の「何を作るか」を、「どう作るか」に落とし込んだ文書です。
 
