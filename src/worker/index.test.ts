@@ -207,7 +207,7 @@ describe('Worker の入口（fetch と scheduled。設計書 1章）', () => {
   });
 });
 
-describe('wrangler.jsonc の通知の設定', () => {
+describe('wrangler.jsonc の通知・配信の設定', () => {
   // jsonc（コメントと、末尾のカンマがある JSON）を、JSON として読む。コメントは、行の先頭の // だけを消す
   // （値の中の https:// を消さないため）。
   const config = JSON.parse(
