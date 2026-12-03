@@ -11,8 +11,8 @@ export interface ApiEnv {
   fetch: typeof fetch;
   /** 末尾のスラッシュを除いた URL。 */
   baseUrl: string;
-  clientId: string;
-  clientSecret: string;
+  /** 認証のヘッダー（PC 用はサービストークン、Worker の中からは JWT）。値はログに出さない。 */
+  authHeaders: Record<string, string>;
   /** 1 回の呼び出しを待つ上限（ミリ秒）。超えたら通信の失敗として扱う。 */
   timeoutMs: number;
   /** 標準エラー出力へ。標準出力は MCP のやり取り専用（設計書 13.2）。 */
@@ -46,8 +46,7 @@ export async function callApi(
   body?: unknown,
 ): Promise<ApiResult> {
   const headers: Record<string, string> = {
-    'CF-Access-Client-Id': env.clientId,
-    'CF-Access-Client-Secret': env.clientSecret,
+    ...env.authHeaders,
     Accept: 'application/json',
   };
   if (body !== undefined) headers['Content-Type'] = 'application/json';

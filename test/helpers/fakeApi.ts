@@ -53,8 +53,10 @@ export function createFakeApi(respond: (request: RecordedRequest, index: number)
   const api: ApiEnv = {
     fetch: fakeFetch,
     baseUrl: BASE_URL,
-    clientId: 'test-client-id',
-    clientSecret: 'test-client-secret',
+    authHeaders: {
+      'CF-Access-Client-Id': 'test-client-id',
+      'CF-Access-Client-Secret': 'test-client-secret',
+    },
     timeoutMs: 1000,
     log: (message) => logs.push(message),
   };

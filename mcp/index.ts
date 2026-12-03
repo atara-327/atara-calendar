@@ -20,8 +20,10 @@ async function main(): Promise<void> {
     api: {
       fetch: globalThis.fetch.bind(globalThis),
       baseUrl: config.baseUrl,
-      clientId: config.clientId,
-      clientSecret: config.clientSecret,
+      authHeaders: {
+        'CF-Access-Client-Id': config.clientId,
+        'CF-Access-Client-Secret': config.clientSecret,
+      },
       // 送り直し（最大 2 回）を含めて 40 秒。MCP の SDK のリクエストの既定の待ち時間（60 秒）より先に返す。
       timeoutMs: 20_000,
       log,
