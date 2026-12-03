@@ -270,4 +270,5 @@ Worker の `/mcp`（[設計書 13章](design/design.md#13-claude-連携mcp)）�
 2. 名前は `atara-calendar`、URL は `https://calendar.ataraman.com/mcp` にする。サインインは OAuth、OAuth のクライアントは自動登録にする。
 3. 追加すると、Google のログインが開くので、自分のアカウントでログインする。
 4. スマホの Claude アプリで、「来週の予定を教えて」と頼み、予定が返ることを確かめる。
+- ツールが失敗するときは、Cloudflare の **Workers & Pages → atara-calendar → Logs**（リアルタイムのログ）で、`[mcp]` で始まるログ（断った確認の名前）を見てください。
 - ログインできたのにツールが出ないときは、Cloudflare の **Security → Bots** で、AI のボットを止める設定が ON になっていないかを見てください（Anthropic のサーバーからの接続が止められるため）。

@@ -366,7 +366,7 @@ Googleカレンダーと同じく、「元の予定（系列）」と「例外�
 
 - 画面からは呼びません。MCP が「今週の予定を教えて」に答えるためのものです。
 - 中身は、`occurrencesInPeriod`（`shared/period.ts`）と `namedDatesBetween`（`shared/holidays.ts`）で作り、画面（月表示・日表示）も同じ関数を使います（[P1](#p1)）。
-- **期間は最大 31 日**です（長い期間が必要なら、MCP は区切って呼ぶ）。**Why**: 系列 100 件の 1 年分の展開は約 34ms かかり、無料プランの CPU 時間（1 回 10ms）に収まらないからです。31 日なら約 3ms です。
+- **期間は最大 31 日**です（長い期間が必要なら、Claude が区切って呼ぶ）。**Why**: 系列 100 件の 1 年分の展開は約 34ms かかり、無料プランの CPU 時間（1 回 10ms）に収まらないからです。31 日なら約 3ms です。
 - 削除済みのワークスペースの予定は、**展開の後で**除きます。表示の ON/OFF は、画面の都合なので、見ません。**Why 後なのか**: 展開の前に除くと、除いた例外の行が抑えていた、元の系列の回が現れるからです。
 - DB からは、削除されていない予定の全行を読み、SQL では期間に絞りません（系列と例外がかかる条件が複雑で、間違えやすいため）。
 
@@ -695,7 +695,7 @@ Access を通ったリクエストには、Access が署名した JWT（`Cf-Acce
 | `ALLOWED_SERVICE_TOKEN_ID` | 許可するサービストークンの Client ID | Secrets |
 | `ACCESS_TEAM_DOMAIN` | Access のチーム名のドメイン（`<チーム名>.cloudflareaccess.com`。`https://` は付けない） | `wrangler.jsonc` の `vars`（秘密ではない） |
 | `ACCESS_AUD` | Access アプリの宛先 ID | 同上 |
-| `APP_ORIGIN` | 通知の文面の、リンクの頭（[9.4](#94-通知の文面)） | 同上 |
+| `APP_ORIGIN` | 通知の文面の、リンクの頭（[9.4](#94-通知の文面)）。`/mcp` の `Origin` の確認と、中で呼ぶ API の宛先（[13.1](#131-構成)・[13.2](#132-認証と他サイトからのリクエストの確認)） | 同上 |
 
 - 登録の手順は [docs/setup.md](../setup.md) です。
 - 手元の開発環境には Access がないので、`.dev.vars`（Git に入れない。例は `.dev.vars.example`）で `AUTH_MODE=dev` を指定し、**かつリクエストのホスト名が `localhost` か `127.0.0.1` のときだけ**、JWT の確認を省略します。**Why**: 「指定しなければ厳しい側」なので、設定を忘れても危険になりません。ホスト名でも絞るのは、誤って本番に `AUTH_MODE` が入っても、効かないようにするためです。
@@ -997,7 +997,7 @@ Cloudflare Access（Managed OAuth）──(JWT)── Worker の /mcp ──(同
 - **ログインは、Cloudflare Access の Managed OAuth に任せます**。Access が OAuth のサーバーになり、Claude の登録・ログイン（Google）・トークンの発行と更新を行います。Worker に届くリクエストには、画面と同じ JWT が付くので、`/mcp` も [10.2](#102-worker-側の確認二重の守り) の確認で通します（メールアドレスが許可した 1 つのときだけ。サービストークンは通さない）。**Why**: OAuth を自分で作ると、作り間違いが穴になり、秘密情報と保存先（KV）も増えるためです。
 - Access の設定（ユーザーの作業。[setup.md 11章](../setup.md#11-スマホの-claude-から使う)）: 今のアプリで Managed OAuth を ON にし、転送先に `https://claude.ai/api/mcp/auth_callback` だけを許可します（`localhost`・`127.0.0.1` は許可しない）。トークンの有効期限は既定（15 分）のまま、更新できる期間（Grant session duration）は 1 か月（AU-2 と同じ）にします。
 - **`/mcp` も、ブラウザの他サイトからのリクエストを断ります**: `Origin` があって `APP_ORIGIN` と違う、または `Sec-Fetch-Site` があって `same-origin` でないときは 403。`Content-Type: application/json` でなければ 415。**Why**: ブラウザには Access のログインの Cookie があるので、悪いサイトから `/mcp` に書き込まれるのを防ぐためです。Claude のサーバーはブラウザではないので、これらのヘッダーを付けません。
-- 応答のヘッダーは、API と同じです（[10.3](#103-その他の対策)）。トークン・JWT は、ログに出しません。
+- 応答のヘッダーは、API と同じです（[10.3](#103-その他の対策)）。断った理由は、確認の名前だけを Worker のログ（`[mcp]`）に残し、値・トークン・JWT は出しません。
 - PC 用（やめるまで）: MCP サーバーは、すべてのリクエストにサービストークンのヘッダーを付け、Worker は `common_name` で通します。サービストークンで入ってきたリクエストだけ、`/api/*` で `Sec-Fetch-Site` を確かめません（サービストークンは、ブラウザのログイン状態とは別の鍵のため）。接続先は `https://` だけで、`fetch` は転送を追いません。
 
 ### 13.3 ツール
@@ -1024,7 +1024,7 @@ Cloudflare Access（Managed OAuth）──(JWT)── Worker の /mcp ──(同
 
 ### 13.5 実装の細部
 
-- **CPU 時間**: `/mcp` の 1 回は、JWT の確認と API の呼び出し（1〜2 回）を含みます。使い始めたら、本番の CPU 時間（[受け入れ確認 3章](../acceptance.md#3-本番の-cpu-時間)と同じ画面）が 10ms に近くないかを見ます。
+- **CPU 時間**: `/mcp` の 1 回は、JWT の確認と API の呼び出し（1〜2 回）を含みます。`list_events` と `create_workspace` は、ワークスペースの名前を得るために `GET /api/changes?since=0`（すべての行）も読むので、データが増えるほど重くなります。使い始めたら、本番の CPU 時間（[受け入れ確認 3章](../acceptance.md#3-本番の-cpu-時間)と同じ画面）が 10ms に近くないかを見ます。
 - **PC 用のビルド**（やめるまで）: `npm run build:mcp` が 1 つの JS ファイルにまとめ、`npm run pack:mcpb` が `.mcpb` を作ります。`npm run build` にも `build:mcp` を入れます（MCP のビルドが壊れたことに、CI で気づくため）。成果物はコミットしません。
 - **PC 用の設定**（やめるまで）: 環境変数 `ATARA_CALENDAR_BASE_URL`・`CF_ACCESS_CLIENT_ID`・`CF_ACCESS_CLIENT_SECRET`（`manifest.json` の `user_config` から渡す）。
 - **`create_event` は、省略した項目を初期値で補います**（Claude に、毎回すべての項目を渡させないため）。`update_event` で終日かどうかを変えて、通知の分を書かないときも、変更後の初期値を補います（画面と同じ。[11.4](#114-フォームev-14tb-12)）。

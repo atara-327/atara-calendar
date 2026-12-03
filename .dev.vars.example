@@ -17,4 +17,5 @@ ALLOWED_SERVICE_TOKEN_ID=
 DISCORD_WEBHOOK_URL=
 
 # 通知の文面のリンクの頭を差し替えるとき（本番の値は wrangler.jsonc の vars）。
+# 手元で /mcp を試すときも、localhost にする（/mcp は、中で呼ぶ API の宛先にも使うため）。
 # APP_ORIGIN=http://localhost:5173
