@@ -2,9 +2,9 @@
 
 | 項目 | 内容 |
 | --- | --- |
-| 版 | 3.16（確定。変更は[changelog.md](changelog.md)） |
+| 版 | 3.17（確定。変更は[changelog.md](changelog.md)） |
 | 作成日 | 2026-10-19 |
-| 元にした要件 | [要件定義書 v1.11](../requirements/requirements.md) |
+| 元にした要件 | [要件定義書 v1.12](../requirements/requirements.md) |
 
 要件定義書の「何を作るか」を、「どう作るか」に落とし込んだ文書です。
 
@@ -1002,7 +1002,7 @@ Claude Desktop ──(標準入出力)── MCP サーバー（PC の上で動�
 | `list_events` | 期間の予定・タイムブロックを、繰り返しを展開して返す。祝日・記念日も返す（期間は最大 366 日） | `GET /api/occurrences`（31 日ずつ）・`GET /api/changes?since=0` |
 | `list_workspaces` | ワークスペースの一覧 | `GET /api/changes?since=0` |
 | `create_event` | 予定・タイムブロックを作る（繰り返しも） | `PUT /api/entries/:id` |
-| `update_event` | 予定・タイムブロックを変える（範囲 `this`・`following`・`all`） | `PATCH /api/entries/:id` |
+| `update_event` | 予定・タイムブロックを変える（範囲 `this`・`following`・`all`）。`kind` を変えると変換（決まりは画面と同じ [4.5](#45-繰り返し予定の変更削除rp-4)） | `PATCH /api/entries/:id` |
 | `delete_event` | 予定・タイムブロックを消す（範囲は同上） | `DELETE /api/entries/:id` |
 | `create_workspace` | ワークスペースを作る。色は 8 色から名前で選ぶ | `PUT /api/workspaces/:id` |
 

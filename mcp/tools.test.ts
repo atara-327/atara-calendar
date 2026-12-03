@@ -406,18 +406,21 @@ describe('書き込みのヘッダーと本文（MC-2・MC-4）', () => {
     expect(changes[1]).toEqual({ title: 'a' });
   });
 
-  it('EV-9: update_event の入力は、kind を弾く（MCP からは、予定とタイムブロックを変換できない）', () => {
-    const input = {
+  it('EV-9: update_event は、kind の変更（予定とタイムブロックの変換）を、そのまま API に送る', async () => {
+    const { tools, requests } = setup(() => APPLIED());
+    const input = updateEventInputSchema.parse({
       seriesId: 's1',
       occurrenceDate: '2026-10-19',
       scope: 'all',
-      changes: { kind: 'block' },
-    };
+      changes: { kind: 'event', workspaceId: 'w1' },
+    });
+    await tools.updateEvent(input);
 
-    expect(updateEventInputSchema.safeParse(input).success).toBe(false);
-    expect(updateEventInputSchema.safeParse({ ...input, changes: { title: '改名' } }).success).toBe(
-      true,
-    );
+    expect(requests[0]?.method).toBe('PATCH');
+    expect((requests[0]?.body as { changes: unknown }).changes).toEqual({
+      kind: 'event',
+      workspaceId: 'w1',
+    });
   });
 
   it('update_event: 変える項目がなければ、送らずに断る', async () => {

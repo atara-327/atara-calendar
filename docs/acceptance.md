@@ -330,7 +330,7 @@
 | [EV-6](requirements/requirements.md#53-予定) | 作っていない（[バックログ](BACKLOG.md#あったら嬉しいw機能)）。優先度 W | 対象外（W） |
 | [EV-7](requirements/requirements.md#53-予定) | 作っていない（[バックログ](BACKLOG.md#あったら嬉しいw機能)）。優先度 W | 対象外（W） |
 | [EV-8](requirements/requirements.md#53-予定) | 初期値の決め方: `src/client/form/workspaceChoices.test.ts`。記憶: `src/client/form/lastWorkspace.test.ts`。ブラウザ: フォームで、前回のワークスペースが選ばれる。**ブラウザ（2026-10-29）**: 前回選んだワークスペースが初期値になる。そのワークスペースが削除されていたら、並び順が最初のもの | 済（自動テスト・ブラウザ。2026-10-29） |
-| [EV-9](requirements/requirements.md#53-予定) | 繰り返さない予定・「すべて」の変換: `src/shared/recurrenceEdit.test.ts`（EV-9）、`src/worker/api/entries.test.ts`（EV-9）、`src/worker/db/store.test.ts`（EV-9）。端末とサーバーの同値: `src/client/sync/replay.equivalence.test.ts`（EV-9）。フォームの値・範囲: `src/client/form/values.test.ts`・`build.test.ts`・`scope.test.ts`・`messages.test.ts`（EV-9）。送信待ちの引き継ぎ: `src/client/sync/storage.test.ts`。MCP からは変換できない: `mcp/tools.test.ts` | 済（自動テスト） |
+| [EV-9](requirements/requirements.md#53-予定) | 繰り返さない予定・「すべて」の変換: `src/shared/recurrenceEdit.test.ts`（EV-9）、`src/worker/api/entries.test.ts`（EV-9）、`src/worker/db/store.test.ts`（EV-9）。端末とサーバーの同値: `src/client/sync/replay.equivalence.test.ts`（EV-9）。フォームの値・範囲: `src/client/form/values.test.ts`・`build.test.ts`・`scope.test.ts`・`messages.test.ts`（EV-9）。送信待ちの引き継ぎ: `src/client/sync/storage.test.ts`。MCP からの変換（kind を API にそのまま送る）: `mcp/tools.test.ts` | 済（自動テスト） |
 
 ### 4.5 タイムブロック（TB）
 
@@ -425,7 +425,7 @@
 | ID | 確かめ方 | 結果 |
 | --- | --- | --- |
 | [MC-1](requirements/requirements.md#512-claude-連携mcp) | `mcp/tools.test.ts`（list_events・list_workspaces。31 日ずつの区切り・366 日の上限・ワークスペースの名前）・`mcp/server.test.ts` | 対象外（リリース（v1.0）の条件に入れない。リリース前に並行して作ったリリース後の機能のため。Claude Desktop に入れたあと、ユーザーが試す） |
-| [MC-2](requirements/requirements.md#512-claude-連携mcp) | `mcp/tools.test.ts`（create_event・update_event・delete_event。editedAt・送り直し・stale・not_found・4xx の文言）・`src/shared/editedAtClock.test.ts` | 同上 |
+| [MC-2](requirements/requirements.md#512-claude-連携mcp) | `mcp/tools.test.ts`（create_event・update_event（変換を含む）・delete_event。editedAt・送り直し・stale・not_found・4xx の文言）・`src/shared/editedAtClock.test.ts` | 同上 |
 | [MC-3](requirements/requirements.md#512-claude-連携mcp) | `mcp/tools.test.ts`（list_workspaces・create_workspace。色の名前・省略したときの色と sortOrder）・`src/shared/workspaceColors.test.ts` | 同上 |
 | [MC-4](requirements/requirements.md#512-claude-連携mcp) | `mcp/config.test.ts`（設定）。`npm run pack:mcpb` で `.mcpb` を作れること（manifest の検証が通る）。Claude Desktop に入れて、設定画面でサービストークンを入れる操作は、ユーザーが試す | 同上 |
 | [MC-5](requirements/requirements.md#512-claude-連携mcp) | Google カレンダーの MCP で読み、こちらの MCP で書き込む。コードはなく（Claude が 2 つの MCP を使う）、ユーザーが試す | 同上 |
