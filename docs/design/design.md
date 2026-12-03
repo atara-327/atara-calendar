@@ -986,7 +986,7 @@ Claude（スマホ・PC・Web）─ Anthropic のサーバー
 Cloudflare Access（Managed OAuth）──(JWT)── Worker の /mcp ──(同じ Worker の中で呼ぶ)── /api/*（5章）
 ```
 
-- **今の Worker に `POST /mcp` を足し、claude.ai の自作のコネクタとして足します**。**Why**: スマホのアプリは、claude.ai に足したコネクタ（インターネット上の MCP サーバー）しか使えないためです。別の Worker にしないのは、デプロイ先と合鍵が増えるためです。
+- **今の Worker に `POST /mcp` を足し、claude.ai の自作のコネクタとして足します**。**Why**: スマホのアプリは、claude.ai に足したコネクタ（インターネット上の MCP サーバー）しか使えないためです。別の Worker にしないのは、デプロイ先と合鍵が増えるためです。`/mcp` も、`/api/*` と同じく、画面のファイルより先に Worker が受けます（`wrangler.jsonc` の `run_worker_first`。そうしないと、画面の `index.html` が返るため）。
 - **状態を持たない形にします**（MCP の Streamable HTTP。セッションの id を使わず、リクエストごとにサーバーを作り、応答は JSON で返す）。`GET`・`DELETE` は 405 です。**Why**: ツールは 1 回の呼び出しで終わり、サーバーから送る知らせもないので、状態を置く場所（Durable Objects）が要らないためです。
 - **ツールは、API を呼ぶだけで、判定を持ちません**（[P1](#p1)）。API は、ネットワークを通さず、同じ Worker の `app.fetch` で呼びます。受け取ったリクエストの JWT（`Cf-Access-Jwt-Assertion`）を付け、`Sec-Fetch-Site: same-origin` を付けます。**Why**: 画面と同じ入口（認証・入力の確認）を通すので、判定を書き写さずに済むためです。**Why ハンドラを直接呼ばないのか**: 認証と入力の確認を飛ばす道が、もう 1 つできるためです。**Why 自分の URL に `fetch` しないのか**: もう一度 Access を通るので合鍵が要り、待ち時間も増えるためです。
 - コードは、PC 用と共通の部分（ツール・スキーマ・文言・API の呼び方）を `mcp/` に置き、Worker の入口を `src/worker/mcp.ts` に置きます。
