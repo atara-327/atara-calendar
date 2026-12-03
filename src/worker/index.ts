@@ -4,7 +4,8 @@ import { handleError } from './api/errors';
 import { accessAuth } from './auth';
 import { scheduled } from './cron';
 import type { AppEnv, Bindings } from './env';
-import { apiSecurityHeaders, guardRequests } from './security';
+import { createMcpHandler, methodNotAllowed } from './mcp';
+import { apiSecurityHeaders, guardMcp, guardRequests } from './security';
 
 export const app = new Hono<AppEnv>();
 
@@ -12,6 +13,14 @@ export const app = new Hono<AppEnv>();
 // ログインしていない相手には、リクエストの確認の結果（415 など）を返さない。
 // リクエストの確認は、認証が決めた相手（actor）を読む（サービストークンなら Sec-Fetch-Site を確かめない）。
 app.use('/api/*', apiSecurityHeaders, accessAuth(), guardRequests);
+
+// /mcp は、画面（ブラウザ）ではなく Claude から呼ばれるので、ブラウザ向けの guardRequests ではなく guardMcp を通す。
+app.use('/mcp', apiSecurityHeaders, accessAuth(), guardMcp);
+app.post(
+  '/mcp',
+  createMcpHandler((request, env, executionCtx) => app.fetch(request, env, executionCtx)),
+);
+app.all('/mcp', methodNotAllowed);
 
 app.get('/api/health', (c) => c.json({ ok: true }));
 app.route('/api', api);
