@@ -15,7 +15,7 @@ export interface ApiEnv {
   authHeaders: Record<string, string>;
   /** 1 回の呼び出しを待つ上限（ミリ秒）。超えたら通信の失敗として扱う。 */
   timeoutMs: number;
-  /** 標準エラー出力へ。標準出力は MCP のやり取り専用（設計書 13.2）。 */
+  /** ログの出力先。PC の拡張機能は標準エラー出力（標準出力は MCP のやり取り専用。設計書 13.2）、Worker は console.warn。 */
   log: (message: string) => void;
 }
 

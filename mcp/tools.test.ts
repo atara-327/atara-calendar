@@ -208,7 +208,7 @@ describe('書き込みのヘッダーと本文（MC-2・MC-4）', () => {
     );
     const result = await tools.createEvent(draftInput);
     expect(result.ok).toBe(false);
-    expect(result.text).toContain('認証に失敗しました');
+    expect(result.text).toContain('カレンダーに入れませんでした');
   });
 
   it('create_event: 繰り返す予定の 1 回が 31 日を超えるときは、送らずに断る', async () => {
@@ -552,7 +552,7 @@ describe('通信の失敗と送り直し（MC-2）', () => {
       const { tools, requests } = setup(() => new Response('denied', { status }));
       const result = await tools.createEvent(create);
       expect(requests).toHaveLength(1);
-      expect(result.text).toContain('認証に失敗しました');
+      expect(result.text).toContain('カレンダーに入れませんでした');
     }
   });
 
