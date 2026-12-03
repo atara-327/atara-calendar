@@ -3,7 +3,7 @@ import type { Context, Handler } from 'hono';
 import { createServer } from '../../mcp/server';
 import { createTools } from '../../mcp/tools';
 import { createEditedAtClock } from '../shared/editedAtClock';
-import type { AppEnv, Bindings } from './env';
+import { normalizeOrigin, type AppEnv, type Bindings } from './env';
 
 // Claude（スマホ・PC・Web）から、リモートの MCP サーバーとして呼ばれる入口（設計書 13.1）。
 
@@ -37,11 +37,12 @@ export function createMcpHandler(callApp: CallApp): Handler<AppEnv> {
         // 待ち時間も増える。ハンドラを直接呼ぶと、認証と入力の確認を飛ばす道ができる（設計書 13.1）。
         fetch: (input, init) =>
           Promise.resolve(callApp(new Request(input, init), env, executionCtx)),
-        baseUrl: env.APP_ORIGIN.replace(/\/+$/, ''),
+        baseUrl: normalizeOrigin(env.APP_ORIGIN),
         authHeaders: {
           ...(jwt === undefined ? {} : { 'Cf-Access-Jwt-Assertion': jwt }),
           'Sec-Fetch-Site': 'same-origin',
         },
+        // Why not この値で時間切れにできる: app.fetch は signal を見ないので、待ち時間の上限としては効かない（Worker 自身の制限に任せる）。
         timeoutMs: 20_000,
         log,
       },

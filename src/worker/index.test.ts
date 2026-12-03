@@ -214,10 +214,18 @@ describe('wrangler.jsonc の通知の設定', () => {
     readFileSync(new URL('../../wrangler.jsonc', import.meta.url), 'utf8')
       .replace(/^\s*\/\/.*$/gm, '')
       .replace(/,(\s*[}\]])/g, '$1'),
-  ) as { triggers?: { crons?: string[] }; vars?: Record<string, string> };
+  ) as {
+    triggers?: { crons?: string[] };
+    vars?: Record<string, string>;
+    assets?: { run_worker_first?: string[] };
+  };
 
   it('NT-5: 定期実行は、毎分（通知を、指定した時刻から 1 分以内に届けるため）', () => {
     expect(config.triggers?.crons).toEqual(['* * * * *']);
+  });
+
+  it('/mcp は、静的ファイルより先に Worker が受ける', () => {
+    expect(config.assets?.run_worker_first).toContain('/mcp');
   });
 
   it('ENV-4: 通知のリンクの頭は、本番の URL（calendar.ataraman.com）', () => {

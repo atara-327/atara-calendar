@@ -1,5 +1,5 @@
 import { createMiddleware } from 'hono/factory';
-import type { AppEnv } from './env';
+import { normalizeOrigin, type AppEnv } from './env';
 
 /**
  * API の応答に付けるヘッダー。next() のあとに付けるのは、認証が返す 403 などにも付けるため。
@@ -50,18 +50,24 @@ export const guardRequests = createMiddleware<AppEnv>(async (c, next) => {
  * Content-Type は POST だけ確かめる。GET・DELETE は、ハンドラが 405 を返す。
  */
 export const guardMcp = createMiddleware<AppEnv>(async (c, next) => {
+  // 値（Origin の中身など）は出さず、断った確認の名前だけを、ログ（wrangler tail）に残す（設計書 10.2）。
+  const forbidden = (reason: string) => {
+    console.warn(`[mcp] 403: ${reason}`);
+    return c.json({ error: 'forbidden' }, 403);
+  };
+
   // サービストークンは通さない（PC 用は /api を直接呼ぶ。長く有効な鍵を、リモートの入口に使わせない）。
   if (c.get('actor').kind !== 'user') {
-    return c.json({ error: 'forbidden' }, 403);
+    return forbidden('actor');
   }
 
   const origin = c.req.header('Origin');
-  if (origin !== undefined && origin !== c.env.APP_ORIGIN) {
-    return c.json({ error: 'forbidden' }, 403);
+  if (origin !== undefined && origin !== normalizeOrigin(c.env.APP_ORIGIN)) {
+    return forbidden('origin');
   }
   const site = c.req.header('Sec-Fetch-Site');
   if (site !== undefined && site !== 'same-origin') {
-    return c.json({ error: 'forbidden' }, 403);
+    return forbidden('sec-fetch-site');
   }
 
   if (c.req.method === 'POST' && !isJson(c.req.header('Content-Type'))) {

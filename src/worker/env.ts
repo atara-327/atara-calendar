@@ -20,6 +20,11 @@ export type Bindings = Env & {
   AUTH_MODE?: string;
 };
 
+/** APP_ORIGIN の末尾の / を除く。URL を組み立てるときも、Origin と比べるときも、これを通す。 */
+export function normalizeOrigin(origin: string): string {
+  return origin.replace(/\/+$/, '');
+}
+
 /** リクエストをしてきた相手。サービストークンは MCP 用（設計書 13.2）。 */
 export type Actor = { kind: 'user'; email: string } | { kind: 'service' };
 

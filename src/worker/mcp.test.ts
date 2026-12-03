@@ -77,6 +77,27 @@ describe('/mcp の確認（設計書 13.2）', () => {
     expect((await post({ ...mcpHeaders, 'Sec-Fetch-Site': site })).status).toBe(403);
   });
 
+  it('断った理由は、確認の名前だけをログに残し、値は出さない', async () => {
+    await post({ ...mcpHeaders, Origin: 'https://evil.example' });
+    await post({ ...mcpHeaders, 'Sec-Fetch-Site': 'cross-site' });
+    await post(mcpHeaders, service);
+
+    expect(vi.mocked(console.warn).mock.calls).toEqual([
+      ['[mcp] 403: origin'],
+      ['[mcp] 403: sec-fetch-site'],
+      ['[mcp] 403: actor'],
+    ]);
+  });
+
+  it('APP_ORIGIN の末尾に / があっても、同じ Origin は通す', async () => {
+    const res = await buildApp().request(
+      '/mcp',
+      { method: 'POST', headers: { ...mcpHeaders, Origin: TEST_APP_ORIGIN }, body: '{}' },
+      { ...env, APP_ORIGIN: `${TEST_APP_ORIGIN}/` },
+    );
+    expect(res.status).toBe(200);
+  });
+
   it('サービストークンの相手は 403', async () => {
     expect((await post(mcpHeaders, service)).status).toBe(403);
   });
@@ -124,6 +145,28 @@ describe('createMcpHandler', () => {
     expect(seen).toEqual([
       { url: `${TEST_APP_ORIGIN}/api/changes?since=0`, jwt: 'jwt-value', site: 'same-origin' },
     ]);
+  });
+
+  it('中で呼ぶ API に、外のリクエストの Cookie・Origin は渡さない', async () => {
+    const seen: { cookie: string | null; origin: string | null }[] = [];
+    const handler = createMcpHandler((request) => {
+      seen.push({ cookie: request.headers.get('Cookie'), origin: request.headers.get('Origin') });
+      return Response.json({ workspaces: [] });
+    });
+    const host = new Hono<AppEnv>();
+    host.post('/mcp', handler);
+    await host.request(
+      '/mcp',
+      {
+        method: 'POST',
+        headers: { ...mcpHeaders, Cookie: 'session=secret', Origin: TEST_APP_ORIGIN },
+        body: rpc('tools/call', { name: 'list_workspaces', arguments: {} }),
+      },
+      { DB: unusedDb, ACCESS_TEAM_DOMAIN: '', ACCESS_AUD: '', APP_ORIGIN: TEST_APP_ORIGIN },
+      executionCtx,
+    );
+
+    expect(seen).toEqual([{ cookie: null, origin: null }]);
   });
 });
 
@@ -227,6 +270,17 @@ describe('/mcp（Worker 全体を通す）', () => {
     );
     const text = (listed.content as { text: string }[])[0]?.text ?? '';
     expect(text).toContain('歯医者');
+  });
+
+  it('応答に、API と同じ安全のヘッダーが付く', async () => {
+    for (const res of [
+      await call(rpc('tools/list')),
+      await call('', { method: 'GET', body: undefined }),
+    ]) {
+      expect(res.headers.get('Cache-Control')).toBe('no-store');
+      expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff');
+      expect(res.headers.get('Referrer-Policy')).toBe('no-referrer');
+    }
   });
 
   it('GET と DELETE は 405', async () => {
