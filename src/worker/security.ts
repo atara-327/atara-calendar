@@ -42,3 +42,31 @@ export const guardRequests = createMiddleware<AppEnv>(async (c, next) => {
 
   await next();
 });
+
+/**
+ * /mcp の確認（設計書 13.2）。ブラウザのログイン状態を悪用して、他のサイトから書き込まれるのを防ぐ。
+ * Claude のサーバーはブラウザではないので、Origin・Sec-Fetch-Site を付けない。付いていて食い違うものだけを断る。
+ * Why not /api と同じく Sec-Fetch-Site がないものも断る: Claude のサーバーが付けないため。
+ * Content-Type は POST だけ確かめる。GET・DELETE は、ハンドラが 405 を返す。
+ */
+export const guardMcp = createMiddleware<AppEnv>(async (c, next) => {
+  // サービストークンは通さない（PC 用は /api を直接呼ぶ。長く有効な鍵を、リモートの入口に使わせない）。
+  if (c.get('actor').kind !== 'user') {
+    return c.json({ error: 'forbidden' }, 403);
+  }
+
+  const origin = c.req.header('Origin');
+  if (origin !== undefined && origin !== c.env.APP_ORIGIN) {
+    return c.json({ error: 'forbidden' }, 403);
+  }
+  const site = c.req.header('Sec-Fetch-Site');
+  if (site !== undefined && site !== 'same-origin') {
+    return c.json({ error: 'forbidden' }, 403);
+  }
+
+  if (c.req.method === 'POST' && !isJson(c.req.header('Content-Type'))) {
+    return c.json({ error: 'unsupported_media_type' }, 415);
+  }
+
+  await next();
+});
