@@ -15,6 +15,7 @@
 7. 許可するメールアドレスを Worker に登録する（7）
 8. 動作を確認する（8）
 9. Discord の Webhook を作り、Secret に登録する（9。通知を送る実装 11b の PR を、マージする前に）
+10. スマホの Claude から使う（11。Access の設定は、`/mcp` の PR を、マージする前に）
 
 ---
 
@@ -246,3 +247,27 @@
 - Cloudflare の **SSL/TLS → Edge Certificates** で、**Always Use HTTPS** と **HSTS** を ON にする。
   - **Why**: `http://` で開いたときも必ず暗号化された通信になり、通信の途中での書き換えを防げるからです。
   - Always Use HTTPS と HSTS は、`calendar.ataraman.com` だけでなく `ataraman.com` 全体（ゾーン）の設定です。HSTS の **Include subdomains** と **Preload** は、ほかのサブドメインの事情（`http://` でしか開けないものがないか）を確かめてから ON にしてください。
+
+## 11. スマホの Claude から使う
+
+Worker の `/mcp`（[設計書 13章](design/design.md#13-claude-連携mcp)）を、claude.ai のコネクタとして足します。設定する値は[設計書 13.2](design/design.md#132-認証と他サイトからのリクエストの確認)に従います。
+
+### 11.1 Access で Managed OAuth を ON にする（`/mcp` の PR をマージする前に）
+
+1. Zero Trust の **Access controls → Applications** で、`atara-calendar`（ドメインが `calendar.ataraman.com`）の **Edit** を開く。
+2. **Advanced settings** で **Managed OAuth** を ON にし、次のようにして保存する。
+   - **Allowed redirect URIs**: `https://claude.ai/api/mcp/auth_callback` だけ。
+   - **Allow localhost clients**・**Allow loopback clients**: OFF。
+     - **Why**: 使わない転送先を許すと、ほかのプログラムが、自分のアカウントでログインを求められるようになるためです。
+   - **Access token lifetime**: 既定（15 分）のまま。**Grant session duration**: 1 か月（選べなければ、選べるいちばん長い値）。
+     - **Why**: トークンは短く、自動の更新で使い続け、更新のたびに Access がポリシー（メールアドレス 1 つ）を確かめ直します。ログインし直すのは、ブラウザと同じ 1 か月ごとになります。
+3. ブラウザのシークレットウィンドウで `https://calendar.ataraman.com` を開き、今までどおり Google のログイン画面が出ることを確かめる。
+   - **Why**: Managed OAuth は、ブラウザ以外への応答（転送 → 401）を変えます。画面のログインが変わっていないことを、先に確かめるためです。
+
+### 11.2 claude.ai にコネクタを足す（`/mcp` の PR をマージした後）
+
+1. PC のブラウザで claude.ai を開き、**設定 → コネクタ → カスタムコネクタを追加**を選ぶ。
+2. 名前は `atara-calendar`、URL は `https://calendar.ataraman.com/mcp` にする。サインインは OAuth、OAuth のクライアントは自動登録にする。
+3. 追加すると、Google のログインが開くので、自分のアカウントでログインする。
+4. スマホの Claude アプリで、「来週の予定を教えて」と頼み、予定が返ることを確かめる。
+- ログインできたのにツールが出ないときは、Cloudflare の **Security → Bots** で、AI のボットを止める設定が ON になっていないかを見てください（Anthropic のサーバーからの接続が止められるため）。

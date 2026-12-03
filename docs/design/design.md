@@ -2,9 +2,9 @@
 
 | 項目 | 内容 |
 | --- | --- |
-| 版 | 3.17（確定。変更は[changelog.md](changelog.md)） |
+| 版 | 3.18（確定。変更は[changelog.md](changelog.md)） |
 | 作成日 | 2026-10-19 |
-| 元にした要件 | [要件定義書 v1.12](../requirements/requirements.md) |
+| 元にした要件 | [要件定義書 v1.13](../requirements/requirements.md) |
 
 要件定義書の「何を作るか」を、「どう作るか」に落とし込んだ文書です。
 
@@ -24,8 +24,8 @@
 ## 1. 全体構成
 
 ```
- ブラウザ（PC・スマホ）          Claude Desktop（MCP。13章）
-   │  https://calendar.ataraman.com   │ サービストークン
+ ブラウザ（PC・スマホ）          Claude（MCP。13章。Anthropic のサーバーから）
+   │  https://calendar.ataraman.com   │ OAuth のトークン（Managed OAuth）
    ▼                                  ▼
  Cloudflare Access ……… Google ログイン。自分のアカウントだけ通す（AU-1・AU-2）
    │
@@ -33,6 +33,7 @@
  Cloudflare Worker（1個）
    ├─ 静的ファイル配信 … 画面（React で作った HTML/JS/CSS）
    ├─ /api/*  ………………… データの読み書き（画面と MCP が使う）
+   ├─ /mcp  …………………… MCP の入口（13章）
    └─ scheduled ………… 1分ごとの定期実行。通知を探して Discord に送る（NT-5）
          │                         │
          ▼                         ▼
@@ -82,7 +83,7 @@ atara-calendar/
 │  ├─ worker/        Cloudflare Worker（api/・db/・notify/・cron.ts・認証）
 │  ├─ sw/            Service Worker（14章）。rules.ts が判断、sw.ts がイベントの受け取り
 │  └─ client/        画面（React。month/・day/・form/・sidebar/・sync/・emoji/）
-├─ mcp/             Claude Desktop の MCP サーバー（13章）
+├─ mcp/             MCP のツール（Worker の `/mcp` と PC 用が共有）と、PC 用の入口（13章）
 ├─ migrations/       D1 のテーブル定義と、最初から入れる行（4.2）
 ├─ public/           そのまま配信するファイル（静的ファイルのヘッダー `_headers`・マニフェスト・アイコン `icons/`）
 ├─ scripts/          開発用のスクリプト（天文計算のデータの生成・MCP のビルド・アイコンの PNG の生成）
@@ -651,7 +652,7 @@ https://calendar.ataraman.com/day/2026-10-19
 | ログイン方法 | Google |
 | 許可するユーザー | 自分の Gmail アドレス1つだけ |
 | ログインの有効期限 | 1か月（AU-2。Access で選べる最大値） |
-| MCP 用 | サービストークンを1つ発行し、それも許可する（[13章](#13-claude-連携mcp)） |
+| MCP 用 | Managed OAuth を ON にする（[13.2](#132-認証と他サイトからのリクエストの確認)）。PC 用は、やめるまで、サービストークンも許可する |
 
 ### 10.2 Worker 側の確認（二重の守り）
 
@@ -675,7 +676,7 @@ Access を通ったリクエストには、Access が署名した JWT（`Cf-Acce
 | 入力チェック | API で Zod を使い、型・長さ・形式を確認する | MCP など画面以外から来る入力も、DB に入る前に止めるため |
 | SQL | プレースホルダ（`?`）を使い、文字列をつなげて SQL を作らない | SQL インジェクションを防ぐため |
 | URL 欄 | `http://` と `https://` で始まるものだけをリンクにする | `javascript:` で始まる URL を押したときに、スクリプトが実行されるのを防ぐため |
-| 他サイトからのリクエスト | API は、すべてのメソッドで、`Sec-Fetch-Site` が `same-origin` でなければ（ないときも）403。`GET`・`HEAD` 以外は、本文の有無に関係なく `Content-Type: application/json` でなければ 415。サービストークン（MCP）だけは、`Sec-Fetch-Site` を確かめない（[13.2](#132-認証と他サイトからのリクエストの確認)） | 他のサイトから、ログイン状態を悪用して書き込まれたり、読み取られたりするのを防ぐため |
+| 他サイトからのリクエスト | API は、すべてのメソッドで、`Sec-Fetch-Site` が `same-origin` でなければ（ないときも）403。`GET`・`HEAD` 以外は、本文の有無に関係なく `Content-Type: application/json` でなければ 415。サービストークン（PC 用の MCP）だけは、`Sec-Fetch-Site` を確かめない。`/mcp` の確認は [13.2](#132-認証と他サイトからのリクエストの確認) | 他のサイトから、ログイン状態を悪用して書き込まれたり、読み取られたりするのを防ぐため |
 | API の応答のヘッダー | `X-Content-Type-Options: nosniff`、`Cache-Control: no-store`、`Referrer-Policy: no-referrer`（エラーにも付ける） | 応答を別の種類として解釈されたり、予定のデータがキャッシュや履歴に残ったりするのを防ぐため |
 | CSP ヘッダー | 自分のドメインのスクリプト・スタイル・画像・フォント・通信だけを許す（`data:` の画像も許さない）。`object-src 'none'`、`frame-ancestors 'none'`、`base-uri` と `form-action` は自分のドメインだけ | 万一 XSS があっても、被害を広げないため |
 
@@ -974,32 +975,36 @@ Access を通ったリクエストには、Access が署名した JWT（`Cf-Acce
 
 ## 13. Claude 連携（MCP）
 
-Claude Desktop（PC）から、予定の確認・追加・編集・削除をするための MCP サーバーです（要件 [5.12](../requirements/requirements.md#512-claude-連携mcp)）。決めたことは、ユーザーの回答（MCP Q1〜Q3。すべて推奨どおり）です。
+スマホの Claude アプリ・PC の Claude から、予定の確認・追加・編集・削除をするための MCP サーバーです（要件 [5.12](../requirements/requirements.md#512-claude-連携mcp)）。決めたことは、ユーザーの回答（MCP Q1〜Q3。2026-12-03 の構成・PC 用・期間の回答。すべて推奨どおり）です。
 
 ### 13.1 構成
 
 ```
-Claude Desktop ──(標準入出力)── MCP サーバー（PC の上で動く。.mcpb の拡張機能）
-                                   │ HTTPS ＋ サービストークン
-                                   ▼
-                     Cloudflare Access ──(JWT)── Worker の API（5章）
+Claude（スマホ・PC・Web）─ Anthropic のサーバー
+        │ HTTPS ＋ OAuth のトークン（Access が発行）
+        ▼
+Cloudflare Access（Managed OAuth）──(JWT)── Worker の /mcp ──(同じ Worker の中で呼ぶ)── /api/*（5章）
 ```
 
-- **Claude Desktop の拡張機能（`.mcpb`）にして配ります**。**Why**: Node.js を入れずに済み、トークンが OS の安全な保管場所に入り、ただの文字のファイルに残らないためです。`.mcpb` は、メインセッションが作って、チャットでユーザーに渡します（使うのは 1 人で、配る仕組みを作るより簡単なため）。
-- コードは `mcp/` に置き、本文の形とスキーマは `src/shared/` を使います。
-- **MCP サーバーは、API を呼ぶだけで、判定を持ちません**（[P1](#p1)）。食い違い・入力の検証・行の計算は、すべてサーバーの API が行います。
+- **今の Worker に `POST /mcp` を足し、claude.ai の自作のコネクタとして足します**。**Why**: スマホのアプリは、claude.ai に足したコネクタ（インターネット上の MCP サーバー）しか使えないためです。別の Worker にしないのは、デプロイ先と合鍵が増えるためです。
+- **状態を持たない形にします**（MCP の Streamable HTTP。セッションの id を使わず、リクエストごとにサーバーを作り、応答は JSON で返す）。`GET`・`DELETE` は 405 です。**Why**: ツールは 1 回の呼び出しで終わり、サーバーから送る知らせもないので、状態を置く場所（Durable Objects）が要らないためです。
+- **ツールは、API を呼ぶだけで、判定を持ちません**（[P1](#p1)）。API は、ネットワークを通さず、同じ Worker の `app.fetch` で呼びます。受け取ったリクエストの JWT（`Cf-Access-Jwt-Assertion`）を付け、`Sec-Fetch-Site: same-origin` を付けます。**Why**: 画面と同じ入口（認証・入力の確認）を通すので、判定を書き写さずに済むためです。**Why ハンドラを直接呼ばないのか**: 認証と入力の確認を飛ばす道が、もう 1 つできるためです。**Why 自分の URL に `fetch` しないのか**: もう一度 Access を通るので合鍵が要り、待ち時間も増えるためです。
+- コードは、PC 用と共通の部分（ツール・スキーマ・文言・API の呼び方）を `mcp/` に置き、Worker の入口を `src/worker/mcp.ts` に置きます。
+- **PC 用（Claude Desktop の拡張機能 `.mcpb` とサービストークン）は、スマホから使えると確かめたあと、別の PR でやめます**（2026-12-03 のユーザーの回答）。**Why**: 同じ機能を 2 つ保つ手間と、長く有効な合鍵が PC に残る心配がなくなるためです。PC の Claude も、同じコネクタを使えます。
 
 ### 13.2 認証と、他サイトからのリクエストの確認
 
-- MCP サーバーは、すべてのリクエストに、サービストークンのヘッダーを付けます。Worker は [10.2](#102-worker-側の確認二重の守り) の `common_name` の確認で通します。
-- **サービストークンで入ってきたリクエストだけ、`Sec-Fetch-Site` がなくても通します**（[10.3](#103-その他の対策)）。**Why**: このヘッダーで防ぐのは、悪いサイトがブラウザのログイン状態を勝手に使う攻撃で、ブラウザ経由でしか起きません。サービストークンは、ブラウザのログイン状態とは別の鍵です。MCP がヘッダーを自分で付ける形にしないのは、ブラウザ以外は自由に付けられ、守りにならないからです。
-- 接続先は `https://` だけを受け付け、`fetch` は転送を追いません（トークンを、平文や転送先に送らないため）。トークンは、ログに出しません。
+- **ログインは、Cloudflare Access の Managed OAuth に任せます**。Access が OAuth のサーバーになり、Claude の登録・ログイン（Google）・トークンの発行と更新を行います。Worker に届くリクエストには、画面と同じ JWT が付くので、`/mcp` も [10.2](#102-worker-側の確認二重の守り) の確認で通します（メールアドレスが許可した 1 つのときだけ。サービストークンは通さない）。**Why**: OAuth を自分で作ると、作り間違いが穴になり、秘密情報と保存先（KV）も増えるためです。
+- Access の設定（ユーザーの作業。[setup.md 11章](../setup.md#11-スマホの-claude-から使う)）: 今のアプリで Managed OAuth を ON にし、転送先に `https://claude.ai/api/mcp/auth_callback` だけを許可します（`localhost`・`127.0.0.1` は許可しない）。トークンの有効期限は既定（15 分）のまま、更新できる期間（Grant session duration）は 1 か月（AU-2 と同じ）にします。
+- **`/mcp` も、ブラウザの他サイトからのリクエストを断ります**: `Origin` があって `APP_ORIGIN` と違う、または `Sec-Fetch-Site` があって `same-origin` でないときは 403。`Content-Type: application/json` でなければ 415。**Why**: ブラウザには Access のログインの Cookie があるので、悪いサイトから `/mcp` に書き込まれるのを防ぐためです。Claude のサーバーはブラウザではないので、これらのヘッダーを付けません。
+- 応答のヘッダーは、API と同じです（[10.3](#103-その他の対策)）。トークン・JWT は、ログに出しません。
+- PC 用（やめるまで）: MCP サーバーは、すべてのリクエストにサービストークンのヘッダーを付け、Worker は `common_name` で通します。サービストークンで入ってきたリクエストだけ、`/api/*` で `Sec-Fetch-Site` を確かめません（サービストークンは、ブラウザのログイン状態とは別の鍵のため）。接続先は `https://` だけで、`fetch` は転送を追いません。
 
 ### 13.3 ツール
 
 | ツール | 内容 | 呼ぶ API |
 | --- | --- | --- |
-| `list_events` | 期間の予定・タイムブロックを、繰り返しを展開して返す。祝日・記念日も返す（期間は最大 366 日） | `GET /api/occurrences`（31 日ずつ）・`GET /api/changes?since=0` |
+| `list_events` | 期間の予定・タイムブロックを、繰り返しを展開して返す。祝日・記念日も返す（**期間は最大 31 日**。長い期間は、Claude が区切って呼ぶ） | `GET /api/occurrences`・`GET /api/changes?since=0` |
 | `list_workspaces` | ワークスペースの一覧 | `GET /api/changes?since=0` |
 | `create_event` | 予定・タイムブロックを作る（繰り返しも） | `PUT /api/entries/:id` |
 | `update_event` | 予定・タイムブロックを変える（範囲 `this`・`following`・`all`）。`kind` を変えると変換（決まりは画面と同じ [4.5](#45-繰り返し予定の変更削除rp-4)） | `PATCH /api/entries/:id` |
@@ -1007,6 +1012,7 @@ Claude Desktop ──(標準入出力)── MCP サーバー（PC の上で動�
 | `create_workspace` | ワークスペースを作る。色は 8 色から名前で選ぶ | `PUT /api/workspaces/:id` |
 
 - **ワークスペースは、一覧と追加だけ**です（名前・色の変更と削除は、画面でやる）。**Why**: 削除は中の予定もまとめて消えるので、勘違いで起きたときの被害が大きく、めったに使わないためです。
+- **`list_events` の期間を 31 日までにする Why**: 1 回の呼び出しが Worker の 1 回の実行になり、366 日の展開（約 34ms）は、無料プランの CPU 時間（1 回 10ms）を超えるためです（[5章](#5-api-設計)の見積もり）。
 - **「サマリ」の専用のツールは作りません**（Claude が `list_events` の結果を、頼まれた形にまとめる）。
 - ツールの入力は、`src/shared/` の入力用のスキーマで確かめます（通らない入力を送る前に、Claude に理由を返せる）。初期値（通知・色）も、画面と同じ shared の関数です。
 
@@ -1018,8 +1024,9 @@ Claude Desktop ──(標準入出力)── MCP サーバー（PC の上で動�
 
 ### 13.5 実装の細部
 
-- **ビルド**: `npm run build:mcp` が 1 つの JS ファイルにまとめ、`npm run pack:mcpb` が `.mcpb` を作ります。`npm run build` にも `build:mcp` を入れます（MCP のビルドが壊れたことに、CI で気づくため）。成果物はコミットしません。
-- **設定**: 環境変数 `ATARA_CALENDAR_BASE_URL`・`CF_ACCESS_CLIENT_ID`・`CF_ACCESS_CLIENT_SECRET`（`manifest.json` の `user_config` から渡す）。
+- **CPU 時間**: `/mcp` の 1 回は、JWT の確認と API の呼び出し（1〜2 回）を含みます。使い始めたら、本番の CPU 時間（[受け入れ確認 3章](../acceptance.md#3-本番の-cpu-時間)と同じ画面）が 10ms に近くないかを見ます。
+- **PC 用のビルド**（やめるまで）: `npm run build:mcp` が 1 つの JS ファイルにまとめ、`npm run pack:mcpb` が `.mcpb` を作ります。`npm run build` にも `build:mcp` を入れます（MCP のビルドが壊れたことに、CI で気づくため）。成果物はコミットしません。
+- **PC 用の設定**（やめるまで）: 環境変数 `ATARA_CALENDAR_BASE_URL`・`CF_ACCESS_CLIENT_ID`・`CF_ACCESS_CLIENT_SECRET`（`manifest.json` の `user_config` から渡す）。
 - **`create_event` は、省略した項目を初期値で補います**（Claude に、毎回すべての項目を渡させないため）。`update_event` で終日かどうかを変えて、通知の分を書かないときも、変更後の初期値を補います（画面と同じ。[11.4](#114-フォームev-14tb-12)）。
 
 ---
