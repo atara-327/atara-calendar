@@ -256,7 +256,9 @@ Worker の `/mcp`（[設計書 13章](design/design.md#13-claude-連携mcp)）�
 
 1. Zero Trust の **Access controls → Applications** で、`atara-calendar`（ドメインが `calendar.ataraman.com`）の **Edit** を開く。
 2. **Advanced settings** で **Managed OAuth** を ON にし、次のようにして保存する。
-   - **Allowed redirect URIs**: まだ空のまま（11.2 で入れる）。
+   - **Allowed redirect URIs**: `https://dash.cloudflare.com/<アカウント ID>/one/access-controls/ai-controls/mcp-server/oauth-callback/calendar` だけ（ポータルの管理画面の戻り先。`calendar` は 11.2 で付ける Server ID）。
+     - アカウント ID は、Cloudflare のダッシュボードを開いたときの URL（`dash.cloudflare.com/` のすぐ後ろ）で分かります。
+     - **Why**: ポータルが、カレンダーにログインしに来るときの戻り先です。入れないと、11.2 のログインが失敗します。
    - **Allow localhost clients**・**Allow loopback clients**: OFF。
      - **Why**: 使わない転送先を許すと、ほかのプログラムが、自分のアカウントでログインを求められるようになるためです。
    - **Access token lifetime**: 既定（15 分）のまま。**Grant session duration**: 1 か月（選べなければ、選べるいちばん長い値）。
@@ -269,11 +271,12 @@ Worker の `/mcp`（[設計書 13章](design/design.md#13-claude-連携mcp)）�
 1. Zero Trust の **Access controls → MCP Portals → MCP servers** で、**Add MCP server** を選ぶ。
    - 名前は `atara-calendar`、**Server ID** は `calendar`、**HTTP URL** は `https://calendar.ataraman.com/mcp`。
    - **OAuth credentials** は **Automatic (recommended)**。
-2. 画面に出る **dashboard callback URL** を、11.1 の **Allowed redirect URIs** に入れて保存する（これだけを入れる）。
-   - **Why**: ポータルが、カレンダーにログインしに来るときの戻り先です。入れないと、ログインが失敗します。
+   - **Access policies** は、自分のメールアドレスだけを Allow にする。
+2. 画面に dashboard callback URL が出ていれば、11.1 で入れた値と同じかを確かめる（違えば、画面の値に直す）。
 3. **Save and connect server** を押し、開いた Google のログインで、自分のアカウントでログインする。状態が **Ready** になるのを待つ。
 4. 既存のポータルの **Edit** で、このサーバーを足し、**Require user auth** を OFF にして保存する。
-   - **Why**: 使うのは自分だけなので、ポータルのログインだけで使えるようにするためです。ポータルの Access のポリシーが、自分のメールアドレスだけを通していることを確かめてください。
+   - **Why**: 使うのは自分だけなので、ポータルのログインだけで使えるようにするためです。ポータルの Access のポリシーが、自分のメールアドレスだけを通していて、サービストークン（Service Auth）の規則がないことを確かめてください。
 5. スマホの Claude アプリで、「来週の予定を教えて」と頼み、予定が返ることを確かめる。
+- サーバーの状態が **Error** になったら、状態の表示にカーソルを当てて、出た内容（`status_code` など）を教えてください。
 - ツールが失敗するときは、Cloudflare の **Workers & Pages → atara-calendar → Logs**（リアルタイムのログ）で、`[mcp]` で始まるログ（断った確認の名前）を見てください。
-- サーバーの状態が **Sync required** になったら（Grant session duration が切れたとき）、**MCP servers** でサーバーの三点メニューから、ログインし直してください。
+- サーバーの状態が **Sync required** になったら（Grant session duration が切れたとき）、**MCP servers** でサーバーの三点メニューの **Re-authenticate server** から、ログインし直してください。
