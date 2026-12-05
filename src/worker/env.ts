@@ -6,8 +6,6 @@
 export type Bindings = Env & {
   /** ログインを許可するメールアドレス（Secrets）。 */
   ALLOWED_EMAIL?: string;
-  /** 許可するサービストークンの Client ID（Secrets）。空なら、サービストークンを一切通さない。 */
-  ALLOWED_SERVICE_TOKEN_ID?: string;
   /**
    * 通知の送り先の Discord Webhook の URL（Secrets）。知っていれば、誰でもそのチャンネルに投稿できるので、
    * ログに出さない。未設定なら、通知は送らない（定期実行は、値だけ進める。設計書 9.3）。
@@ -25,8 +23,8 @@ export function normalizeOrigin(origin: string): string {
   return origin.replace(/\/+$/, '');
 }
 
-/** リクエストをしてきた相手。サービストークンは MCP 用（設計書 13.2）。 */
-export type Actor = { kind: 'user'; email: string } | { kind: 'service' };
+/** リクエストをしてきた相手。 */
+export type Actor = { email: string };
 
 export type Variables = { actor: Actor };
 

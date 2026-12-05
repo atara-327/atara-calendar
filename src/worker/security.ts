@@ -22,9 +22,7 @@ function isJson(contentType: string | undefined): boolean {
  * 他のサイトから、ログイン状態を悪用してリクエストされるのを防ぐ（設計書 10.3）。
  *
  * Sec-Fetch-Site は、GET・HEAD を含むすべてのメソッドで、same-origin だけを通す。ヘッダーがないものも拒否する。
- * ただし、サービストークン（MCP）で入ってきたリクエストは確かめない（設計書 13.2）。防ぐのは、ブラウザの
- * ログイン状態を悪用する攻撃で、サービストークンはブラウザのログイン状態とは別の鍵だから。
- * Why not MCP にヘッダーを付けさせる: ブラウザ以外は自由に付けられ、守りにならない。
+ * MCP（/mcp）は、Worker の中から Sec-Fetch-Site を付けて呼ぶ（設計書 13.1）。
  *
  * GET・HEAD 以外は、本文の有無に関係なく Content-Type: application/json を必須にする。
  * 本文があるときだけ確かめる形にしないのは、環境で結果が変わるため。ブラウザは本文のない PUT にも
@@ -32,7 +30,7 @@ function isJson(contentType: string | undefined): boolean {
  * JSON の本文を持つ（設計書 5.1）ので、正しいリクエストは必ず満たす。
  */
 export const guardRequests = createMiddleware<AppEnv>(async (c, next) => {
-  if (c.get('actor').kind !== 'service' && c.req.header('Sec-Fetch-Site') !== 'same-origin') {
+  if (c.req.header('Sec-Fetch-Site') !== 'same-origin') {
     return c.json({ error: 'forbidden' }, 403);
   }
 
@@ -55,11 +53,6 @@ export const guardMcp = createMiddleware<AppEnv>(async (c, next) => {
     console.warn(`[mcp] 403: ${reason}`);
     return c.json({ error: 'forbidden' }, 403);
   };
-
-  // サービストークンは通さない（PC 用は /api を直接呼ぶ。長く有効な鍵を、リモートの入口に使わせない）。
-  if (c.get('actor').kind !== 'user') {
-    return forbidden('actor');
-  }
 
   const origin = c.req.header('Origin');
   if (origin !== undefined && origin !== normalizeOrigin(c.env.APP_ORIGIN)) {

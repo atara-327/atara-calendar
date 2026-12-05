@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { MAX_OCCURRENCES_DAYS } from '../src/shared/api';
+import { MAX_OCCURRENCES_DAYS } from '../../shared/api';
 import {
   INPUT_LIMITS,
   entryChangesInputSchema,
@@ -7,9 +7,9 @@ import {
   idInputSchema,
   inputDateSchema,
   scopeSchema,
-} from '../src/shared/schema';
-import { maxUtf16 } from '../src/shared/utf16';
-import { WORKSPACE_COLORS } from '../src/shared/workspaceColors';
+} from '../../shared/schema';
+import { maxUtf16 } from '../../shared/utf16';
+import { WORKSPACE_COLORS } from '../../shared/workspaceColors';
 
 // ツールの入力（設計書 13.3）。項目の形と範囲は、src/shared/schema.ts の入力用のスキーマをそのまま使う
 // （サーバーと同じスキーマなので、通らない入力は、送る前に Claude に理由を返せる）。

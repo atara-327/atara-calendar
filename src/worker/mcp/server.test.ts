@@ -2,8 +2,8 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { WORKSPACE_COLORS } from '../src/shared/workspaceColors';
-import { createFakeApi, createFakeDeps, jsonReply } from '../test/helpers/fakeApi';
+import { WORKSPACE_COLORS } from '../../shared/workspaceColors';
+import { createFakeApi, createFakeDeps, jsonReply } from '../../../test/helpers/fakeApi';
 import { createServer } from './server';
 import { createTools } from './tools';
 

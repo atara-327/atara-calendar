@@ -7,9 +7,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "vite build && npm run build:mcp",
-    "build:mcp": "node scripts/build-mcp.mjs",
-    "pack:mcpb": "npm run build:mcp && node scripts/pack-mcpb.mjs",
+    "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "lint": "eslint .",
@@ -34,7 +32,6 @@
     "zustand": "^5.0.15"
   },
   "devDependencies": {
-    "@anthropic-ai/mcpb": "2.1.2",
     "@cloudflare/vite-plugin": "^1.64.0",
     "@eslint/js": "^10.0.1",
     "@iconify-json/noto": "^1.2.9",

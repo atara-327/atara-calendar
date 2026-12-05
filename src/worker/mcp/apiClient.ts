@@ -3,28 +3,26 @@ import {
   writeResponseSchema,
   type ApiErrorKind,
   type WriteDropReason,
-} from '../src/shared/api';
+} from '../../shared/api';
 
-// Worker の API（設計書 5章）を呼ぶ部分。fetch・ログ・待ち時間は、引数の env で受け取る（設計書 3章）。
+// Worker の API（設計書 5章）を呼ぶ部分。fetch・ログは、引数の env で受け取る（設計書 3章）。
 
 export interface ApiEnv {
   fetch: typeof fetch;
   /** 末尾のスラッシュを除いた URL。 */
   baseUrl: string;
-  /** 認証のヘッダー（PC 用はサービストークン、Worker の中からは JWT）。値はログに出さない。 */
+  /** 認証のヘッダー（Access の JWT）。値はログに出さない。 */
   authHeaders: Record<string, string>;
-  /** 1 回の呼び出しを待つ上限（ミリ秒）。超えたら通信の失敗として扱う。 */
-  timeoutMs: number;
-  /** ログの出力先。PC の拡張機能は標準エラー出力（標準出力は MCP のやり取り専用。設計書 13.2）、Worker は console.warn。 */
+  /** ログの出力先（Worker では console.warn）。 */
   log: (message: string) => void;
 }
 
 /** 呼び出しが失敗した理由。応答の本文や、ヘッダー（トークン）は持たない。 */
 export type ApiFailure =
-  /** 応答が返らなかった（接続できない・時間切れ）。 */
+  /** 応答が返らなかった（例外・応答の本文が途中で切れた）。 */
   | { kind: 'network' }
   | { kind: 'server'; status: number }
-  /** Access に断られた（401・403・ログイン画面への転送）。 */
+  /** 認証で断られた（401・403）。 */
   | { kind: 'auth'; status: number }
   | { kind: 'client'; status: number; error: ApiErrorKind | null }
   /** 200 だが、応答の形が想定と違う。書き込みなら、反映されたかどうかは分からない。 */
@@ -35,7 +33,7 @@ export type ApiResult = { ok: true; body: unknown } | { ok: false; failure: ApiF
 function classify(status: number): ApiFailure['kind'] | null {
   if (status >= 200 && status < 300) return null;
   if (status >= 500) return 'server';
-  if (status === 401 || status === 403 || (status >= 300 && status < 400)) return 'auth';
+  if (status === 401 || status === 403) return 'auth';
   return 'client';
 }
 
@@ -57,10 +55,6 @@ export async function callApi(
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
-      // Why 転送を追わないのか: トークンのヘッダーを、転送先に送らないため。Access が断ると、ログイン画面へ
-      // 転送される。追うと、ログイン画面の HTML が 200 で返り、認証の失敗と分からない。
-      redirect: 'manual',
-      signal: AbortSignal.timeout(env.timeoutMs),
     });
   } catch {
     // 例外の中身は見ない。接続先の URL などが入りうるうえ、利用者に伝える内容が変わらない。

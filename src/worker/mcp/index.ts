@@ -1,11 +1,11 @@
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import type { Context, Handler } from 'hono';
-import { createServer } from '../../mcp/server';
-import { createTools } from '../../mcp/tools';
-import { createEditedAtClock } from '../shared/editedAtClock';
-import { normalizeOrigin, type AppEnv, type Bindings } from './env';
+import { createServer } from './server';
+import { createTools } from './tools';
+import { createEditedAtClock } from '../../shared/editedAtClock';
+import { normalizeOrigin, type AppEnv, type Bindings } from '../env';
 
-// Claude（スマホ・PC・Web）から、リモートの MCP サーバーとして呼ばれる入口（設計書 13.1）。
+// Claude から、リモートの MCP サーバーとして呼ばれる入口（設計書 13.1）。
 
 /** 同じ Worker の、リクエストの入口（app.fetch）。 */
 export type CallApp = (
@@ -42,8 +42,6 @@ export function createMcpHandler(callApp: CallApp): Handler<AppEnv> {
           ...(jwt === undefined ? {} : { 'Cf-Access-Jwt-Assertion': jwt }),
           'Sec-Fetch-Site': 'same-origin',
         },
-        // Why not この値で時間切れにできる: app.fetch は signal を見ないので、待ち時間の上限としては効かない（Worker 自身の制限に任せる）。
-        timeoutMs: 20_000,
         log,
       },
       newId: () => crypto.randomUUID(),
