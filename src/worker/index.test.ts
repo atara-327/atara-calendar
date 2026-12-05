@@ -207,17 +207,25 @@ describe('Worker の入口（fetch と scheduled。設計書 1章）', () => {
   });
 });
 
-describe('wrangler.jsonc の通知の設定', () => {
+describe('wrangler.jsonc の通知・配信の設定', () => {
   // jsonc（コメントと、末尾のカンマがある JSON）を、JSON として読む。コメントは、行の先頭の // だけを消す
   // （値の中の https:// を消さないため）。
   const config = JSON.parse(
     readFileSync(new URL('../../wrangler.jsonc', import.meta.url), 'utf8')
       .replace(/^\s*\/\/.*$/gm, '')
       .replace(/,(\s*[}\]])/g, '$1'),
-  ) as { triggers?: { crons?: string[] }; vars?: Record<string, string> };
+  ) as {
+    triggers?: { crons?: string[] };
+    vars?: Record<string, string>;
+    assets?: { run_worker_first?: string[] };
+  };
 
   it('NT-5: 定期実行は、毎分（通知を、指定した時刻から 1 分以内に届けるため）', () => {
     expect(config.triggers?.crons).toEqual(['* * * * *']);
+  });
+
+  it('/mcp は、静的ファイルより先に Worker が受ける', () => {
+    expect(config.assets?.run_worker_first).toContain('/mcp');
   });
 
   it('ENV-4: 通知のリンクの頭は、本番の URL（calendar.ataraman.com）', () => {

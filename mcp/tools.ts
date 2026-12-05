@@ -1,16 +1,14 @@
 import { z } from 'zod';
 import {
-  MAX_OCCURRENCES_DAYS,
   deleteEntryRequestSchema,
   occurrencesResponseSchema,
   patchEntryRequestSchema,
   putEntryRequestSchema,
   putWorkspaceRequestSchema,
 } from '../src/shared/api';
-import { addDays, dateToDays, type DateStr } from '../src/shared/date';
+import { dateToDays } from '../src/shared/date';
 import { entryProblem, recurringLengthProblem } from '../src/shared/entryRules';
 import { defaultNotify } from '../src/shared/notifyDefaults';
-import type { Occurrence } from '../src/shared/recurrence';
 import type { EntryDraft, Scope } from '../src/shared/schema';
 import { structuralWorkspaceSchema } from '../src/shared/structure';
 import { selectableWorkspaces } from '../src/shared/workspace';
@@ -27,7 +25,7 @@ import {
 } from './toolSchemas';
 
 // 6 つのツール（設計書 13.3）の中身。MCP の SDK には依存しない（server.ts が、入力の検証と結果の包みを受け持つ）。
-// 判断（期間の区切り・色の選び方・editedAt・送り直し）をここと、apiClient.ts・shared の editedAtClock.ts に置き、
+// 判断（色の選び方・editedAt・送り直し）をここと、apiClient.ts・shared の editedAtClock.ts に置き、
 // fetch・時計・UUID は引数で差し替えて、テストできるようにする。
 
 export interface ToolDeps {
@@ -65,16 +63,6 @@ function issuesText(error: z.ZodError): string {
 
 function json(value: unknown): ToolResult {
   return { ok: true, text: JSON.stringify(value) };
-}
-
-/** 31 日以内の期間に区切る（両端を含む。GET /api/occurrences の上限。設計書 5.1）。 */
-export function splitPeriod(from: DateStr, to: DateStr): { from: DateStr; to: DateStr }[] {
-  const periods: { from: DateStr; to: DateStr }[] = [];
-  for (let start = from; start <= to; start = addDays(start, MAX_OCCURRENCES_DAYS)) {
-    const end = addDays(start, MAX_OCCURRENCES_DAYS - 1);
-    periods.push({ from: start, to: end < to ? end : to });
-  }
-  return periods;
 }
 
 export function createTools({ api, newId, nextEditedAt }: ToolDeps) {
@@ -115,34 +103,16 @@ export function createTools({ api, newId, nextEditedAt }: ToolDeps) {
     if (!loaded.ok) return loaded.result;
     const names = new Map(loaded.value.map(({ id, name }) => [id, name]));
 
-    const seen = new Set<string>();
-    const occurrences: (Occurrence & { workspaceName: string | null })[] = [];
-    const holidays: { date: string; name: string }[] = [];
-    const observances: { date: string; name: string }[] = [];
-    // 順番に呼ぶ。並べて呼ぶと、Worker の CPU 時間（無料プランの 1 回 10ms）を同時に使い切るおそれがある。
-    for (const period of splitPeriod(from, to)) {
-      const result = await callApi(
-        api,
-        'GET',
-        `/api/occurrences?from=${period.from}&to=${period.to}`,
-      );
-      if (!result.ok) return failed(describeFailure(result.failure));
-      const parsed = occurrencesResponseSchema.safeParse(result.body);
-      if (!parsed.success) return failed('サーバーの応答を読めませんでした');
-      for (const occurrence of parsed.data.occurrences) {
-        // 区切りをまたぐ予定は、両方の期間に出る。
-        const key = `${occurrence.entryId}\t${occurrence.occurrenceDate}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        occurrences.push({
-          ...occurrence,
-          workspaceName:
-            occurrence.workspaceId === null ? null : (names.get(occurrence.workspaceId) ?? null),
-        });
-      }
-      holidays.push(...parsed.data.holidays);
-      observances.push(...parsed.data.observances);
-    }
+    const result = await callApi(api, 'GET', `/api/occurrences?from=${from}&to=${to}`);
+    if (!result.ok) return failed(describeFailure(result.failure));
+    const parsed = occurrencesResponseSchema.safeParse(result.body);
+    if (!parsed.success) return failed('サーバーの応答を読めませんでした');
+    const { holidays, observances } = parsed.data;
+    const occurrences = parsed.data.occurrences.map((occurrence) => ({
+      ...occurrence,
+      workspaceName:
+        occurrence.workspaceId === null ? null : (names.get(occurrence.workspaceId) ?? null),
+    }));
     return json({ from, to, occurrences, holidays, observances });
   }
 

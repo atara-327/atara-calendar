@@ -11,7 +11,7 @@ import { makeOccurrence } from '../test/helpers/entries';
 import { makeWorkspace } from '../test/helpers/workspaces';
 import type { Workspace } from '../src/shared/schema';
 import type { Occurrence } from '../src/shared/recurrence';
-import { createTools, splitPeriod, type ToolDeps } from './tools';
+import { createTools, type ToolDeps } from './tools';
 import { updateEventInputSchema } from './toolSchemas';
 
 // 応答の組み立て。
@@ -49,71 +49,24 @@ function parse(text: string): unknown {
 const OFFICE = makeWorkspace({ id: 'office', name: '仕事', color: '#4FC3F7', sortOrder: 1 });
 const HOME = makeWorkspace({ id: 'home', name: '家', color: '#E57373', sortOrder: 0 });
 
-describe('splitPeriod（MC-1）', () => {
-  it('31 日以内なら、1 つの期間のまま', () => {
-    expect(splitPeriod('2026-01-01', '2026-01-31')).toEqual([
-      { from: '2026-01-01', to: '2026-01-31' },
-    ]);
-    expect(splitPeriod('2026-01-01', '2026-01-01')).toEqual([
-      { from: '2026-01-01', to: '2026-01-01' },
-    ]);
-  });
-
-  it('32 日なら、31 日と 1 日に分ける', () => {
-    expect(splitPeriod('2026-01-01', '2026-02-01')).toEqual([
-      { from: '2026-01-01', to: '2026-01-31' },
-      { from: '2026-02-01', to: '2026-02-01' },
-    ]);
-  });
-
-  it('366 日は、12 の期間になり、すき間も重なりもない', () => {
-    const periods = splitPeriod('2026-01-01', '2027-01-01');
-    expect(periods).toHaveLength(12);
-    expect(periods[0]?.from).toBe('2026-01-01');
-    expect(periods[11]?.to).toBe('2027-01-01');
-    for (const [index, period] of periods.entries()) {
-      const next = periods[index + 1];
-      if (next !== undefined) {
-        expect(new Date(next.from).getTime() - new Date(period.to).getTime()).toBe(86_400_000);
-      }
-    }
-  });
-
-  it('from が to より後なら、期間はない', () => {
-    expect(splitPeriod('2026-01-02', '2026-01-01')).toEqual([]);
-  });
-});
-
 describe('list_events（MC-1）', () => {
-  it('期間を 31 日ずつに区切って、API を呼ぶ', async () => {
-    const { tools, requests } = setup((request) =>
-      request.path.startsWith('/api/changes') ? changesReply([]) : occurrencesReply(),
-    );
-    await tools.listEvents({ from: '2026-01-01', to: '2026-03-31' });
-    expect(
-      requests.filter(({ path }) => path.startsWith('/api/occurrences')).map(({ path }) => path),
-    ).toEqual([
-      '/api/occurrences?from=2026-01-01&to=2026-01-31',
-      '/api/occurrences?from=2026-02-01&to=2026-03-03',
-      '/api/occurrences?from=2026-03-04&to=2026-03-31',
-    ]);
-  });
-
-  it('366 日までは受け付け、367 日以上は API を呼ばずに断る', async () => {
+  it('31 日までは、1 回の API 呼び出しで受け付け、32 日以上は API を呼ばずに断る', async () => {
     const accepted = setup((request) =>
       request.path.startsWith('/api/changes') ? changesReply([]) : occurrencesReply(),
     );
-    expect((await accepted.tools.listEvents({ from: '2026-01-01', to: '2027-01-01' })).ok).toBe(
+    expect((await accepted.tools.listEvents({ from: '2026-01-01', to: '2026-01-31' })).ok).toBe(
       true,
     );
     expect(
-      accepted.requests.filter(({ path }) => path.startsWith('/api/occurrences')),
-    ).toHaveLength(12);
+      accepted.requests
+        .filter(({ path }) => path.startsWith('/api/occurrences'))
+        .map((r) => r.path),
+    ).toEqual(['/api/occurrences?from=2026-01-01&to=2026-01-31']);
 
     const refused = setup(() => occurrencesReply());
-    const result = await refused.tools.listEvents({ from: '2026-01-01', to: '2027-01-02' });
+    const result = await refused.tools.listEvents({ from: '2026-01-01', to: '2026-02-01' });
     expect(result.ok).toBe(false);
-    expect(result.text).toContain('366 日');
+    expect(result.text).toContain('31 日');
     expect(refused.requests).toHaveLength(0);
   });
 
@@ -156,27 +109,16 @@ describe('list_events（MC-1）', () => {
     });
   });
 
-  it('期間の区切りをまたぐ予定は、1 回だけ返す', async () => {
-    const spanning = makeOccurrence({ id: 'trip', startDate: '2026-01-30', endDate: '2026-02-02' });
+  it('祝日・記念日を返す', async () => {
     const { tools } = setup((request) =>
       request.path.startsWith('/api/changes')
-        ? changesReply([OFFICE])
-        : occurrencesReply([spanning]),
+        ? changesReply([])
+        : occurrencesReply([], {
+            holidays: [{ date: '2026-01-01', name: '元日' }],
+            observances: [{ date: '2026-02-14', name: 'バレンタインデー' }],
+          }),
     );
-    const body = parse((await tools.listEvents({ from: '2026-01-01', to: '2026-02-28' })).text) as {
-      occurrences: unknown[];
-    };
-    expect(body.occurrences).toHaveLength(1);
-  });
-
-  it('期間をまたいで、祝日・記念日を集める', async () => {
-    const { tools } = setup((request) => {
-      if (request.path.startsWith('/api/changes')) return changesReply([]);
-      return request.path.includes('from=2026-01-01')
-        ? occurrencesReply([], { holidays: [{ date: '2026-01-01', name: '元日' }] })
-        : occurrencesReply([], { observances: [{ date: '2026-02-14', name: 'バレンタインデー' }] });
-    });
-    const body = parse((await tools.listEvents({ from: '2026-01-01', to: '2026-02-28' })).text);
+    const body = parse((await tools.listEvents({ from: '2026-01-01', to: '2026-01-31' })).text);
     expect(body).toMatchObject({
       holidays: [{ date: '2026-01-01', name: '元日' }],
       observances: [{ date: '2026-02-14', name: 'バレンタインデー' }],
@@ -266,7 +208,7 @@ describe('書き込みのヘッダーと本文（MC-2・MC-4）', () => {
     );
     const result = await tools.createEvent(draftInput);
     expect(result.ok).toBe(false);
-    expect(result.text).toContain('認証に失敗しました');
+    expect(result.text).toContain('カレンダーに入れませんでした');
   });
 
   it('create_event: 繰り返す予定の 1 回が 31 日を超えるときは、送らずに断る', async () => {
@@ -610,7 +552,7 @@ describe('通信の失敗と送り直し（MC-2）', () => {
       const { tools, requests } = setup(() => new Response('denied', { status }));
       const result = await tools.createEvent(create);
       expect(requests).toHaveLength(1);
-      expect(result.text).toContain('認証に失敗しました');
+      expect(result.text).toContain('カレンダーに入れませんでした');
     }
   });
 

@@ -15,6 +15,7 @@
 7. 許可するメールアドレスを Worker に登録する（7）
 8. 動作を確認する（8）
 9. Discord の Webhook を作り、Secret に登録する（9。通知を送る実装 11b の PR を、マージする前に）
+10. スマホの Claude から使う（11。Access の設定は、`/mcp` の PR を、マージする前に）
 
 ---
 
@@ -246,3 +247,36 @@
 - Cloudflare の **SSL/TLS → Edge Certificates** で、**Always Use HTTPS** と **HSTS** を ON にする。
   - **Why**: `http://` で開いたときも必ず暗号化された通信になり、通信の途中での書き換えを防げるからです。
   - Always Use HTTPS と HSTS は、`calendar.ataraman.com` だけでなく `ataraman.com` 全体（ゾーン）の設定です。HSTS の **Include subdomains** と **Preload** は、ほかのサブドメインの事情（`http://` でしか開けないものがないか）を確かめてから ON にしてください。
+
+## 11. スマホの Claude から使う
+
+Worker の `/mcp`（[設計書 13章](design/design.md#13-claude-連携mcp)）を、既存の MCP サーバーポータル（`mcp.ataraman.com`）に足します。ポータルは、すでに claude.ai のコネクタとして足してあるので、claude.ai での作業はありません。設定する値は[設計書 13.2](design/design.md#132-認証と他サイトからのリクエストの確認)に従います。
+
+### 11.1 Access で Managed OAuth を ON にする（`/mcp` の PR をマージする前に）
+
+1. Zero Trust の **Access controls → Applications** で、`atara-calendar`（ドメインが `calendar.ataraman.com`）の **Edit** を開く。
+2. **Advanced settings** で **Managed OAuth** を ON にし、次のようにして保存する。
+   - **Allowed redirect URIs**: `https://dash.cloudflare.com/<アカウント ID>/one/access-controls/ai-controls/mcp-server/oauth-callback/calendar` だけ（ポータルの管理画面の戻り先。`calendar` は 11.2 で付ける Server ID）。
+     - アカウント ID は、Cloudflare のダッシュボードを開いたときの URL（`dash.cloudflare.com/` のすぐ後ろ）で分かります。
+     - **Why**: ポータルが、カレンダーにログインしに来るときの戻り先です。入れないと、11.2 のログインが失敗します。
+   - **Allow localhost clients**・**Allow loopback clients**: OFF。
+     - **Why**: 使わない転送先を許すと、ほかのプログラムが、自分のアカウントでログインを求められるようになるためです。
+   - **Access token lifetime**: 既定（15 分）のまま。**Grant session duration**: 1 か月（選べなければ、選べるいちばん長い値）。
+     - **Why**: トークンは短く、自動の更新で使い続け、更新のたびに Access がポリシー（メールアドレス 1 つ）を確かめ直します。ログインし直すのは、ブラウザと同じ 1 か月ごとになります。
+3. ブラウザのシークレットウィンドウで `https://calendar.ataraman.com` を開き、今までどおり Google のログイン画面が出ることを確かめる。
+   - **Why**: Managed OAuth は、ブラウザ以外への応答（転送 → 401）を変えます。画面のログインが変わっていないことを、先に確かめるためです。
+
+### 11.2 ポータルにカレンダーのサーバーを足す（`/mcp` の PR をマージした後）
+
+1. Zero Trust の **Access controls → MCP Portals → MCP servers** で、**Add MCP server** を選ぶ。
+   - 名前は `atara-calendar`、**Server ID** は `calendar`、**HTTP URL** は `https://calendar.ataraman.com/mcp`。
+   - **OAuth credentials** は **Automatic (recommended)**。
+   - **Access policies** は、自分のメールアドレスだけを Allow にする。
+2. 画面に dashboard callback URL が出ていれば、11.1 で入れた値と同じかを確かめる（違えば、画面の値に直す）。
+3. **Save and connect server** を押し、開いた Google のログインで、自分のアカウントでログインする。状態が **Ready** になるのを待つ。
+4. 既存のポータルの **Edit** で、このサーバーを足し、**Require user auth** を OFF にして保存する。
+   - **Why**: 使うのは自分だけなので、ポータルのログインだけで使えるようにするためです。ポータルの Access のポリシーが、自分のメールアドレスだけを通していて、サービストークン（Service Auth）の規則がないことを確かめてください。
+5. スマホの Claude アプリで、「来週の予定を教えて」と頼み、予定が返ることを確かめる。
+- サーバーの状態が **Error** になったら、状態の表示にカーソルを当てて、出た内容（`status_code` など）を教えてください。
+- ツールが失敗するときは、Cloudflare の **Workers & Pages → atara-calendar → Logs**（リアルタイムのログ）で、`[mcp]` で始まるログ（断った確認の名前）を見てください。
+- サーバーの状態が **Sync required** になったら（Grant session duration が切れたとき）、**MCP servers** でサーバーの三点メニューの **Re-authenticate server** から、ログインし直してください。

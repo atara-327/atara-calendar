@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_OCCURRENCES_DAYS } from '../src/shared/api';
 import {
   INPUT_LIMITS,
   entryChangesInputSchema,
@@ -14,7 +15,8 @@ import { WORKSPACE_COLORS } from '../src/shared/workspaceColors';
 // （サーバーと同じスキーマなので、通らない入力は、送る前に Claude に理由を返せる）。
 // 説明（describe）は、Claude が項目の意味を読み取るためのもの。日付・時刻は、日本時間。
 
-export const MAX_LIST_DAYS = 366;
+// list_events は /api/occurrences を 1 回で呼ぶので、API の上限と同じ。
+export const MAX_LIST_DAYS = MAX_OCCURRENCES_DAYS;
 
 const draft = entryDraftInputSchema.shape;
 
