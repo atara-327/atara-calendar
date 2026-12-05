@@ -5,14 +5,14 @@ import {
   patchEntryRequestSchema,
   putEntryRequestSchema,
   putWorkspaceRequestSchema,
-} from '../src/shared/api';
-import { dateToDays } from '../src/shared/date';
-import { entryProblem, recurringLengthProblem } from '../src/shared/entryRules';
-import { defaultNotify } from '../src/shared/notifyDefaults';
-import type { EntryDraft, Scope } from '../src/shared/schema';
-import { structuralWorkspaceSchema } from '../src/shared/structure';
-import { selectableWorkspaces } from '../src/shared/workspace';
-import { WORKSPACE_COLORS, firstUnusedColor, isSameColor } from '../src/shared/workspaceColors';
+} from '../../shared/api';
+import { dateToDays } from '../../shared/date';
+import { entryProblem, recurringLengthProblem } from '../../shared/entryRules';
+import { defaultNotify } from '../../shared/notifyDefaults';
+import type { EntryDraft, Scope } from '../../shared/schema';
+import { structuralWorkspaceSchema } from '../../shared/structure';
+import { selectableWorkspaces } from '../../shared/workspace';
+import { WORKSPACE_COLORS, firstUnusedColor, isSameColor } from '../../shared/workspaceColors';
 import { callApi, sendWrite, type ApiEnv, type ApiFailure } from './apiClient';
 import { describeFailure, describeWrite, type ToolResult } from './messages';
 import {

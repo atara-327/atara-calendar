@@ -1,4 +1,4 @@
-import type { ApiErrorKind } from '../src/shared/api';
+import type { ApiErrorKind } from '../../shared/api';
 import type { ApiFailure, WriteOutcome } from './apiClient';
 
 // Claude が利用者に伝えられる、短い日本語の文言（設計書 13.4）。
@@ -17,22 +17,21 @@ const CLIENT_ERROR_MESSAGES: Record<ApiErrorKind, string> = {
     'その変更は受け付けられません（例: 「この予定のみ」では繰り返しを変えられません。「これ以降すべて」か「すべて」にしてください）',
   builtin_workspace: '組み込みのワークスペース（祝日・記念日）は、変更できず、予定も入れられません',
   last_workspace: '最後の 1 つのワークスペースは削除できません',
-  edited_at_in_future:
-    '端末の時計が進んでいるようです（PC の拡張機能なら、PC の時計）。時刻を合わせてから、もう一度試してください',
+  edited_at_in_future: '端末の時計が進んでいるようです。時刻を合わせてから、もう一度試してください',
   conflict:
     '保存されているデータと食い違っています（存在しないワークスペースを指している、同じ id がすでにある、など）。list_workspaces で確かめてください',
-  not_found: 'API が見つかりません。PC の拡張機能なら、設定のベース URL を確かめてください',
+  not_found: 'API が見つかりません',
   internal_error: 'サーバーでエラーが起きました。しばらくしてから、もう一度試してください',
 };
 
 const AUTH_MESSAGE =
-  'カレンダーに入れませんでした。MCP サーバーポータルなら、Cloudflare の MCP Portals で、カレンダーのサーバーにログインし直してください。PC の拡張機能なら、Client ID と Client Secret（Cloudflare のサービストークン）を確かめてください';
+  'カレンダーに入れませんでした。MCP Portals で、カレンダーのサーバーにログインし直してください';
 
 /** 書き込みではない呼び出し（読み取り）の失敗。送り直しをしていないので、そのまま伝える。 */
 export function describeFailure(failure: ApiFailure): string {
   switch (failure.kind) {
     case 'network':
-      return '通信に失敗しました。ネットワークを確かめてください（PC の拡張機能なら、ベース URL も）';
+      return '通信に失敗しました。ネットワークを確かめてください';
     case 'server':
       return `サーバーが応答できませんでした（HTTP ${String(failure.status)}）。しばらくしてから、もう一度試してください`;
     case 'auth':

@@ -22,7 +22,7 @@ export const remoteKeyResolver: KeyResolver = (teamDomain) => {
   return keySet;
 };
 
-const DEV_ACTOR: Actor = { kind: 'user', email: 'dev@localhost' };
+const DEV_ACTOR: Actor = { email: 'dev@localhost' };
 
 /**
  * AUTH_MODE=dev を効かせるリクエストの宛先。AUTH_MODE の値だけで決めないのは、誤って本番に
@@ -73,19 +73,10 @@ function describeError(error: unknown): string {
   return error instanceof Error ? `unknown: ${error.message}` : 'unknown';
 }
 
-function identify(
-  payload: JWTPayload,
-  allowedEmail: string,
-  allowedServiceTokenId: string,
-): Actor | null {
-  const { email, common_name: commonName } = payload;
+function identify(payload: JWTPayload, allowedEmail: string): Actor | null {
+  const { email } = payload;
   if (typeof email === 'string' && email.toLowerCase() === allowedEmail.toLowerCase()) {
-    return { kind: 'user', email };
-  }
-  // サービストークンの JWT には email が付かず、common_name に Client ID が入る。
-  // 許可する ID が空のときは比較しない（空の common_name と一致して通ってしまうのを防ぐ）。
-  if (allowedServiceTokenId !== '' && commonName === allowedServiceTokenId) {
-    return { kind: 'service' };
+    return { email };
   }
   return null;
 }
@@ -144,7 +135,7 @@ export function accessAuth(options: { keyResolver?: KeyResolver } = {}) {
       return forbidden(c, `JWT の検証に失敗しました (${describeError(error)})`);
     }
 
-    const actor = identify(payload, allowedEmail, clean(env.ALLOWED_SERVICE_TOKEN_ID));
+    const actor = identify(payload, allowedEmail);
     if (actor === null) {
       return forbidden(c, '許可されていない相手です');
     }

@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import type { ApiErrorKind } from '../src/shared/api';
+import type { ApiErrorKind } from '../../shared/api';
 import {
   createFakeApi,
   createFakeDeps,
   jsonReply,
   type FakeReply,
   type RecordedRequest,
-} from '../test/helpers/fakeApi';
-import { makeOccurrence } from '../test/helpers/entries';
-import { makeWorkspace } from '../test/helpers/workspaces';
-import type { Workspace } from '../src/shared/schema';
-import type { Occurrence } from '../src/shared/recurrence';
+} from '../../../test/helpers/fakeApi';
+import { makeOccurrence } from '../../../test/helpers/entries';
+import { makeWorkspace } from '../../../test/helpers/workspaces';
+import type { Workspace } from '../../shared/schema';
+import type { Occurrence } from '../../shared/recurrence';
 import { createTools, type ToolDeps } from './tools';
 import { updateEventInputSchema } from './toolSchemas';
 
@@ -129,7 +129,7 @@ describe('list_events（MC-1）', () => {
     const { tools } = setup(() => jsonReply({ error: 'forbidden' }, 403));
     const result = await tools.listEvents({ from: '2026-01-01', to: '2026-01-02' });
     expect(result.ok).toBe(false);
-    expect(result.text).toContain('Client ID');
+    expect(result.text).toContain('MCP Portals');
   });
 
   it('通信できなければ、送り直さずに失敗を返す（読み取りは、やり直しても結果が変わらない）', async () => {
@@ -173,7 +173,7 @@ describe('書き込みのヘッダーと本文（MC-2・MC-4）', () => {
     endTime: '16:00',
   } as const;
 
-  it('読み取りにも書き込みにも、サービストークンのヘッダーを付ける', async () => {
+  it('読み取りにも書き込みにも、認証のヘッダーを付ける', async () => {
     const { tools, requests } = setup((request) =>
       request.method === 'GET' ? changesReply([]) : APPLIED(),
     );
@@ -181,8 +181,7 @@ describe('書き込みのヘッダーと本文（MC-2・MC-4）', () => {
     await tools.createEvent(draftInput);
     expect(requests.map(({ method }) => method)).toEqual(['GET', 'PUT']);
     for (const { headers } of requests) {
-      expect(headers['cf-access-client-id']).toBe('test-client-id');
-      expect(headers['cf-access-client-secret']).toBe('test-client-secret');
+      expect(headers['cf-access-jwt-assertion']).toBe('test-jwt');
     }
   });
 
@@ -190,25 +189,6 @@ describe('書き込みのヘッダーと本文（MC-2・MC-4）', () => {
     const { tools, requests } = setup(() => APPLIED());
     await tools.createEvent(draftInput);
     expect(requests[0]?.headers['content-type']).toBe('application/json');
-  });
-
-  it('転送を追わない（トークンを転送先に送らない）', async () => {
-    const { tools, requests } = setup(() => changesReply([]));
-    await tools.listWorkspaces();
-    expect(requests[0]?.redirect).toBe('manual');
-  });
-
-  it('Access の転送（ログイン画面）は、認証の失敗として伝える', async () => {
-    const { tools } = setup(
-      () =>
-        new Response(null, {
-          status: 302,
-          headers: { Location: 'https://example.cloudflareaccess.com/' },
-        }),
-    );
-    const result = await tools.createEvent(draftInput);
-    expect(result.ok).toBe(false);
-    expect(result.text).toContain('カレンダーに入れませんでした');
   });
 
   it('create_event: 繰り返す予定の 1 回が 31 日を超えるときは、送らずに断る', async () => {
@@ -227,8 +207,7 @@ describe('書き込みのヘッダーと本文（MC-2・MC-4）', () => {
     const { tools, logs } = setup(() => jsonReply({ error: 'forbidden' }, 403));
     await tools.createEvent(draftInput);
     expect(logs.length).toBeGreaterThan(0);
-    expect(logs.join('\n')).not.toContain('test-client-secret');
-    expect(logs.join('\n')).not.toContain('test-client-id');
+    expect(logs.join('\n')).not.toContain('test-jwt');
   });
 
   it('create_event: id（UUID の代わり）を URL に使い、反映したら、その id を伝える', async () => {
@@ -531,7 +510,7 @@ describe('通信の失敗と送り直し（MC-2）', () => {
     ['builtin_workspace', 400, '組み込みのワークスペース'],
     ['edited_at_in_future', 400, '時計が進んでいる'],
     ['conflict', 409, '食い違っています'],
-    ['not_found', 404, 'ベース URL'],
+    ['not_found', 404, 'API が見つかりません'],
   ];
   it.each(clientErrors)(
     '4xx（%s）は、種類に合わせた文言で返し、送り直さない',

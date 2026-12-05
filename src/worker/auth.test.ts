@@ -16,7 +16,6 @@ import type { AppEnv, Bindings } from './env';
 const TEAM_DOMAIN = 'example-team.cloudflareaccess.com';
 const AUD = 'test-audience';
 const EMAIL = 'me@example.com';
-const SERVICE_TOKEN_ID = 'test-client-id.access';
 const KID = 'test-key';
 
 const baseEnv: Bindings = {
@@ -90,7 +89,7 @@ describe('Access の JWT の検証（AU-1・NF-2）', () => {
     const res = await call(await makeJwt());
 
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ kind: 'user', email: EMAIL });
+    expect(await res.json()).toEqual({ email: EMAIL });
   });
 
   it('メールアドレスの大文字小文字の違いは通す', async () => {
@@ -171,7 +170,7 @@ describe('Access の JWT の検証（AU-1・NF-2）', () => {
     expect(res.status).toBe(403);
   });
 
-  it('メールアドレスがなく、サービストークンでもない JWT は 403', async () => {
+  it('メールアドレスがない JWT は 403', async () => {
     const res = await call(await makeJwt({ claims: { sub: 'someone' } }));
 
     expect(res.status).toBe(403);
@@ -312,53 +311,9 @@ describe('Access の JWT の検証（AU-1・NF-2）', () => {
   });
 });
 
-describe('サービストークン（AU-1・NF-2。MCP 用）', () => {
-  const serviceClaims = { common_name: SERVICE_TOKEN_ID };
-
-  it('許可する ID を設定していて、common_name が一致すれば 200', async () => {
-    const res = await call(await makeJwt({ claims: serviceClaims }), {
-      ALLOWED_SERVICE_TOKEN_ID: SERVICE_TOKEN_ID,
-    });
-
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ kind: 'service' });
-  });
-
-  it('許可する ID を設定していなければ 403', async () => {
-    const res = await call(await makeJwt({ claims: serviceClaims }));
-
-    expect(res.status).toBe(403);
-  });
-
-  it('許可する ID が空なら、common_name が空の JWT でも 403', async () => {
-    const res = await call(await makeJwt({ claims: { common_name: '' } }), {
-      ALLOWED_SERVICE_TOKEN_ID: '',
-    });
-
-    expect(res.status).toBe(403);
-  });
-
-  it('許可する ID が空白だけなら、common_name が空白だけの JWT でも 403', async () => {
-    const res = await call(await makeJwt({ claims: { common_name: '  ' } }), {
-      ALLOWED_SERVICE_TOKEN_ID: '  ',
-    });
-
-    expect(res.status).toBe(403);
-  });
-
-  it('common_name が別の ID なら 403', async () => {
-    const res = await call(await makeJwt({ claims: { common_name: 'other-client-id.access' } }), {
-      ALLOWED_SERVICE_TOKEN_ID: SERVICE_TOKEN_ID,
-    });
-
-    expect(res.status).toBe(403);
-  });
-
-  it('common_name が一致しても、署名が正しくなければ 403', async () => {
-    const res = await call(
-      await makeJwt({ claims: serviceClaims, privateKey: untrusted.privateKey }),
-      { ALLOWED_SERVICE_TOKEN_ID: SERVICE_TOKEN_ID },
-    );
+describe('サービストークン（廃止。設計書 10.2）', () => {
+  it('email がなく common_name だけの JWT は、メールアドレスの確認で 403', async () => {
+    const res = await call(await makeJwt({ claims: { common_name: 'test-client-id.access' } }));
 
     expect(res.status).toBe(403);
   });
@@ -369,7 +324,7 @@ describe('AUTH_MODE（手元の開発用。NF-2）', () => {
     const res = await call(null, { AUTH_MODE: 'dev' });
 
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ kind: 'user', email: 'dev@localhost' });
+    expect(await res.json()).toEqual({ email: 'dev@localhost' });
   });
 
   it.each([
@@ -402,7 +357,7 @@ describe('AUTH_MODE（手元の開発用。NF-2）', () => {
     );
 
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ kind: 'user', email: EMAIL });
+    expect(await res.json()).toEqual({ email: EMAIL });
   });
 
   it('dev でも、localhost 以外の宛先では、Access の設定が空なら 500（設定の確認を省略しない）', async () => {
@@ -618,22 +573,8 @@ describe('認証のあとのリクエストの確認（設計書 13.2。本番�
     );
   }
 
-  it('MC-1: 許可したサービストークンは、Sec-Fetch-Site がなくても 200', async () => {
-    const res = await callGuarded(await makeJwt({ claims: { common_name: SERVICE_TOKEN_ID } }), {
-      ALLOWED_SERVICE_TOKEN_ID: SERVICE_TOKEN_ID,
-    });
-
-    expect(res.status).toBe(200);
-  });
-
-  it('許可する ID を設定していなければ、サービストークンは 403', async () => {
-    const res = await callGuarded(await makeJwt({ claims: { common_name: SERVICE_TOKEN_ID } }));
-
-    expect(res.status).toBe(403);
-  });
-
   it('Google でログインした本人は、Sec-Fetch-Site がなければ 403', async () => {
-    const res = await callGuarded(await makeJwt(), { ALLOWED_SERVICE_TOKEN_ID: SERVICE_TOKEN_ID });
+    const res = await callGuarded(await makeJwt());
 
     expect(res.status).toBe(403);
   });

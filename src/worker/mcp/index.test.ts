@@ -1,15 +1,14 @@
 import { Hono } from 'hono';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createTestDatabase, type TestDatabase } from '../../test/helpers/d1';
-import { dumpTables, seedWorkspace } from '../../test/helpers/api';
-import { TEST_APP_ORIGIN, unusedDb } from '../../test/helpers/env';
-import type { Actor, AppEnv, Bindings } from './env';
-import { app } from './index';
-import { createMcpHandler } from './mcp';
-import { guardMcp } from './security';
+import { createTestDatabase, type TestDatabase } from '../../../test/helpers/d1';
+import { dumpTables, seedWorkspace } from '../../../test/helpers/api';
+import { TEST_APP_ORIGIN, unusedDb } from '../../../test/helpers/env';
+import type { Actor, AppEnv, Bindings } from '../env';
+import { app } from '../index';
+import { createMcpHandler } from './index';
+import { guardMcp } from '../security';
 
-const user: Actor = { kind: 'user', email: 'me@example.com' };
-const service: Actor = { kind: 'service' };
+const user: Actor = { email: 'me@example.com' };
 
 const executionCtx = {
   waitUntil: () => undefined,
@@ -35,10 +34,10 @@ afterEach(() => {
 
 describe('/mcp の確認（設計書 13.2）', () => {
   /** 認証（accessAuth）の代わりに、入ってきた相手を決めて渡す。通った印は 200 の { ok: true }。 */
-  function buildApp(actor: Actor = user) {
+  function buildApp() {
     const guarded = new Hono<AppEnv>();
     guarded.use('/mcp', async (c, next) => {
-      c.set('actor', actor);
+      c.set('actor', user);
       await next();
     });
     guarded.use('/mcp', guardMcp);
@@ -51,8 +50,8 @@ describe('/mcp の確認（設計書 13.2）', () => {
     ACCESS_AUD: '',
     APP_ORIGIN: TEST_APP_ORIGIN,
   };
-  const post = (headers: Record<string, string>, actor?: Actor) =>
-    buildApp(actor).request('/mcp', { method: 'POST', headers, body: '{}' }, env);
+  const post = (headers: Record<string, string>) =>
+    buildApp().request('/mcp', { method: 'POST', headers, body: '{}' }, env);
 
   it('Origin も Sec-Fetch-Site もない JSON の POST（Claude のサーバー）は通す', async () => {
     expect((await post(mcpHeaders)).status).toBe(200);
@@ -80,12 +79,10 @@ describe('/mcp の確認（設計書 13.2）', () => {
   it('断った理由は、確認の名前だけをログに残し、値は出さない', async () => {
     await post({ ...mcpHeaders, Origin: 'https://evil.example' });
     await post({ ...mcpHeaders, 'Sec-Fetch-Site': 'cross-site' });
-    await post(mcpHeaders, service);
 
     expect(vi.mocked(console.warn).mock.calls).toEqual([
       ['[mcp] 403: origin'],
       ['[mcp] 403: sec-fetch-site'],
-      ['[mcp] 403: actor'],
     ]);
   });
 
@@ -96,10 +93,6 @@ describe('/mcp の確認（設計書 13.2）', () => {
       { ...env, APP_ORIGIN: `${TEST_APP_ORIGIN}/` },
     );
     expect(res.status).toBe(200);
-  });
-
-  it('サービストークンの相手は 403', async () => {
-    expect((await post(mcpHeaders, service)).status).toBe(403);
   });
 
   it.each([undefined, 'text/plain', 'application/x-www-form-urlencoded'])(

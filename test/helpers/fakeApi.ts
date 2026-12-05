@@ -1,5 +1,5 @@
-import type { ApiEnv } from '../../mcp/apiClient';
-import type { ToolDeps } from '../../mcp/tools';
+import type { ApiEnv } from '../../src/worker/mcp/apiClient';
+import type { ToolDeps } from '../../src/worker/mcp/tools';
 import { createEditedAtClock } from '../../src/shared/editedAtClock';
 
 /** 偽の fetch が受け取った依頼。headers のキーは小文字。 */
@@ -9,7 +9,6 @@ export interface RecordedRequest {
   path: string;
   headers: Record<string, string>;
   body: unknown;
-  redirect: RequestRedirect | undefined;
 }
 
 /** 偽の応答。Error は、通信の失敗（fetch が例外を投げる）。 */
@@ -44,7 +43,6 @@ export function createFakeApi(respond: (request: RecordedRequest, index: number)
       path: url.slice(BASE_URL.length),
       headers,
       body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
-      redirect: init?.redirect,
     };
     requests.push(request);
     const reply = respond(request, requests.length - 1);
@@ -53,11 +51,7 @@ export function createFakeApi(respond: (request: RecordedRequest, index: number)
   const api: ApiEnv = {
     fetch: fakeFetch,
     baseUrl: BASE_URL,
-    authHeaders: {
-      'CF-Access-Client-Id': 'test-client-id',
-      'CF-Access-Client-Secret': 'test-client-secret',
-    },
-    timeoutMs: 1000,
+    authHeaders: { 'Cf-Access-Jwt-Assertion': 'test-jwt' },
     log: (message) => logs.push(message),
   };
   return { api, requests, logs };
