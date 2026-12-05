@@ -22,8 +22,7 @@ function isJson(contentType: string | undefined): boolean {
  * 他のサイトから、ログイン状態を悪用してリクエストされるのを防ぐ（設計書 10.3）。
  *
  * Sec-Fetch-Site は、GET・HEAD を含むすべてのメソッドで、same-origin だけを通す。ヘッダーがないものも拒否する。
- * MCP（/mcp）は、Worker の中から
- * Sec-Fetch-Site を付けて呼ぶ（設計書 13.1）。
+ * MCP（/mcp）は、Worker の中から Sec-Fetch-Site を付けて呼ぶ（設計書 13.1）。
  *
  * GET・HEAD 以外は、本文の有無に関係なく Content-Type: application/json を必須にする。
  * 本文があるときだけ確かめる形にしないのは、環境で結果が変わるため。ブラウザは本文のない PUT にも

@@ -6,13 +6,13 @@ import { apiSecurityHeaders, guardRequests } from './security';
 const user: Actor = { email: 'me@example.com' };
 
 /** 認証（accessAuth）の代わりに、入ってきた相手を決めて渡す。 */
-function buildApp(actor: Actor = user) {
+function buildApp() {
   const app = new Hono<AppEnv>();
   app.use(
     '/api/*',
     apiSecurityHeaders,
     async (c, next) => {
-      c.set('actor', actor);
+      c.set('actor', user);
       await next();
     },
     guardRequests,

@@ -424,7 +424,7 @@
 
 | ID | 確かめ方 | 結果 |
 | --- | --- | --- |
-| [MC-1](requirements/requirements.md#512-claude-連携mcp) | `src/worker/mcp/tools.test.ts`（list_events・list_workspaces。31 日の上限・ワークスペースの名前）・`src/worker/mcp/server.test.ts` | 対象外（リリース（v1.0）の条件に入れない。リリース前に並行して作ったリリース後の機能のため。Claude Desktop に入れたあと、ユーザーが試す） |
+| [MC-1](requirements/requirements.md#512-claude-連携mcp) | `src/worker/mcp/tools.test.ts`（list_events・list_workspaces。31 日の上限・ワークスペースの名前）・`src/worker/mcp/server.test.ts` | 対象外（リリース（v1.0）の条件に入れない。リリース前に並行して作ったリリース後の機能のため。スマホの Claude から、ユーザーが試す） |
 | [MC-2](requirements/requirements.md#512-claude-連携mcp) | `src/worker/mcp/tools.test.ts`（create_event・update_event（変換を含む）・delete_event。editedAt・送り直し・stale・not_found・4xx の文言）・`src/shared/editedAtClock.test.ts` | 同上 |
 | [MC-3](requirements/requirements.md#512-claude-連携mcp) | `src/worker/mcp/tools.test.ts`（list_workspaces・create_workspace。色の名前・省略したときの色と sortOrder）・`src/shared/workspaceColors.test.ts` | 同上 |
 | [MC-4](requirements/requirements.md#512-claude-連携mcp) | `src/worker/mcp/index.test.ts`（`/mcp` の確認と、ツールの通しの呼び出し）。ポータルに足し、スマホの Claude から使う操作は、ユーザーが試す（[setup.md 11章](setup.md#11-スマホの-claude-から使う)） | 対象外（リリース（v1.0）の条件に入れない。リリース後の機能のため） |

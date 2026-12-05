@@ -556,9 +556,9 @@ describe('公開鍵の取得（remoteKeyResolver）', () => {
   });
 });
 
-describe('認証のあとのリクエストの確認（設計書 13.2。本番と同じ順番）', () => {
-  /** index.ts と同じく、認証（accessAuth）が決めた相手を、リクエストの確認（guardRequests）が読む。 */
-  function callGuarded(jwt: string, env: Partial<Bindings> = {}) {
+describe('認証のあとのリクエストの確認（設計書 10.3。本番と同じ順番）', () => {
+  /** index.ts と同じく、認証（accessAuth）のあとに、リクエストの確認（guardRequests）を通す。 */
+  function callGuarded(jwt: string, headers: Record<string, string> = {}) {
     const app = new Hono<AppEnv>();
     app.use(
       '/api/*',
@@ -568,8 +568,8 @@ describe('認証のあとのリクエストの確認（設計書 13.2。本番�
     app.get('/api/whoami', (c) => c.json(c.var.actor));
     return app.request(
       '/api/whoami',
-      { headers: { 'Cf-Access-Jwt-Assertion': jwt } },
-      { ...baseEnv, ...env },
+      { headers: { 'Cf-Access-Jwt-Assertion': jwt, ...headers } },
+      baseEnv,
     );
   }
 
@@ -577,5 +577,11 @@ describe('認証のあとのリクエストの確認（設計書 13.2。本番�
     const res = await callGuarded(await makeJwt());
 
     expect(res.status).toBe(403);
+  });
+
+  it('許可した本人の JWT と Sec-Fetch-Site: same-origin なら通る（/mcp が中で API を呼ぶ形）', async () => {
+    const res = await callGuarded(await makeJwt(), { 'Sec-Fetch-Site': 'same-origin' });
+
+    expect(res.status).toBe(200);
   });
 });
