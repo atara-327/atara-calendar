@@ -24,7 +24,7 @@
 ## 1. 全体構成
 
 ```
- ブラウザ（PC・スマホ）          Claude（MCP。13章。Anthropic のサーバーから）
+ ブラウザ（PC・スマホ）          Claude（MCP。13章。MCP サーバーポータル経由）
    │  https://calendar.ataraman.com   │ OAuth のトークン（Managed OAuth）
    ▼                                  ▼
  Cloudflare Access ……… Google ログイン。自分のアカウントだけ通す（AU-1・AU-2）
@@ -975,28 +975,32 @@ Access を通ったリクエストには、Access が署名した JWT（`Cf-Acce
 
 ## 13. Claude 連携（MCP）
 
-スマホの Claude アプリ・PC の Claude から、予定の確認・追加・編集・削除をするための MCP サーバーです（要件 [5.12](../requirements/requirements.md#512-claude-連携mcp)）。決めたことは、ユーザーの回答（MCP Q1〜Q3。2026-12-03 の構成・PC 用・期間の回答。すべて推奨どおり）です。
+スマホの Claude アプリ・PC の Claude から、予定の確認・追加・編集・削除をするための MCP サーバーです（要件 [5.12](../requirements/requirements.md#512-claude-連携mcp)）。決めたことは、ユーザーの回答（MCP Q1〜Q3。2026-12-03 の構成・PC 用・期間の回答と、2026-12-05 のポータルの回答。すべて推奨どおり）です。
 
 ### 13.1 構成
 
 ```
-Claude（スマホ・PC・Web）─ Anthropic のサーバー
-        │ HTTPS ＋ OAuth のトークン（Access が発行）
+Claude（スマホ・PC・Web）
+        │ claude.ai のコネクタ
+        ▼
+MCP サーバーポータル（mcp.ataraman.com。ほかの MCP サーバーとまとめる。既存）
+        │ OAuth のトークン（管理者の資格情報。Access が発行）
         ▼
 Cloudflare Access（Managed OAuth）──(JWT)── Worker の /mcp ──(同じ Worker の中で呼ぶ)── /api/*（5章）
 ```
 
-- **今の Worker に `POST /mcp` を足し、claude.ai の自作のコネクタとして足します**。**Why**: スマホのアプリは、claude.ai に足したコネクタ（インターネット上の MCP サーバー）しか使えないためです。別の Worker にしないのは、デプロイ先と合鍵が増えるためです。`/mcp` も、`/api/*` と同じく、画面のファイルより先に Worker が受けます（`wrangler.jsonc` の `run_worker_first`。そうしないと、画面の `index.html` が返るため）。
+- **今の Worker に `POST /mcp` を足し、既存の Cloudflare の MCP サーバーポータルに、サーバー（Server ID は `calendar`）として足します**（2026-12-05 のユーザーの指示）。**Why**: スマホのアプリは、claude.ai に足したコネクタしか使えず、ポータルは、すでにコネクタとして足してあるためです。ツールの名前には、頭に Server ID が付きます（`calendar_list_events` など）。別の Worker にしないのは、デプロイ先と合鍵が増えるためです。`/mcp` も、`/api/*` と同じく、画面のファイルより先に Worker が受けます（`wrangler.jsonc` の `run_worker_first`。そうしないと、画面の `index.html` が返るため）。
 - **状態を持たない形にします**（MCP の Streamable HTTP。セッションの id を使わず、リクエストごとにサーバーを作り、応答は JSON で返す）。`GET`・`DELETE` は 405 です。**Why**: ツールは 1 回の呼び出しで終わり、サーバーから送る知らせもないので、状態を置く場所（Durable Objects）が要らないためです。
 - **ツールは、API を呼ぶだけで、判定を持ちません**（[P1](#p1)）。API は、ネットワークを通さず、同じ Worker の `app.fetch` で呼びます。受け取ったリクエストの JWT（`Cf-Access-Jwt-Assertion`）を付け、`Sec-Fetch-Site: same-origin` を付けます。**Why**: 画面と同じ入口（認証・入力の確認）を通すので、判定を書き写さずに済むためです。**Why ハンドラを直接呼ばないのか**: 認証と入力の確認を飛ばす道が、もう 1 つできるためです。**Why 自分の URL に `fetch` しないのか**: もう一度 Access を通るので合鍵が要り、待ち時間も増えるためです。
 - コードは、PC 用と共通の部分（ツール・スキーマ・文言・API の呼び方）を `mcp/` に置き、Worker の入口を `src/worker/mcp.ts` に置きます。
-- **PC 用（Claude Desktop の拡張機能 `.mcpb` とサービストークン）は、スマホから使えると確かめたあと、別の PR でやめます**（2026-12-03 のユーザーの回答）。**Why**: 同じ機能を 2 つ保つ手間と、長く有効な合鍵が PC に残る心配がなくなるためです。PC の Claude も、同じコネクタを使えます。
+- **PC 用（Claude Desktop の拡張機能 `.mcpb` とサービストークン）は、スマホから使えると確かめたあと、別の PR でやめます**（2026-12-03 のユーザーの回答）。**Why**: 同じ機能を 2 つ保つ手間と、長く有効な合鍵が PC に残る心配がなくなるためです。PC の Claude も、同じポータルを使えます。
 
 ### 13.2 認証と、他サイトからのリクエストの確認
 
-- **ログインは、Cloudflare Access の Managed OAuth に任せます**。Access が OAuth のサーバーになり、Claude の登録・ログイン（Google）・トークンの発行と更新を行います。Worker に届くリクエストには、画面と同じ JWT が付くので、`/mcp` も [10.2](#102-worker-側の確認二重の守り) の確認で通します（メールアドレスが許可した 1 つのときだけ。サービストークンは通さない）。**Why**: OAuth を自分で作ると、作り間違いが穴になり、秘密情報と保存先（KV）も増えるためです。
-- Access の設定（ユーザーの作業。[setup.md 11章](../setup.md#11-スマホの-claude-から使う)）: 今のアプリで Managed OAuth を ON にし、転送先に `https://claude.ai/api/mcp/auth_callback` だけを許可します（`localhost`・`127.0.0.1` は許可しない）。トークンの有効期限は既定（15 分）のまま、更新できる期間（Grant session duration）は 1 か月（AU-2 と同じ）にします。
-- **`/mcp` も、ブラウザの他サイトからのリクエストを断ります**: `Origin` があって `APP_ORIGIN` と違う、または `Sec-Fetch-Site` があって `same-origin` でないときは 403。`Content-Type: application/json` でなければ 415。**Why**: ブラウザには Access のログインの Cookie があるので、悪いサイトから `/mcp` に書き込まれるのを防ぐためです。Claude のサーバーはブラウザではないので、これらのヘッダーを付けません。
+- **ログインは、Cloudflare Access の Managed OAuth に任せます**。Access が OAuth のサーバーになり、ポータルの登録（DCR）・ログイン（Google）・トークンの発行と更新を行います。Worker に届くリクエストには、画面と同じ JWT が付くので、`/mcp` も [10.2](#102-worker-側の確認二重の守り) の確認で通します（メールアドレスが許可した 1 つのときだけ。サービストークンは通さない）。**Why**: OAuth を自分で作ると、作り間違いが穴になり、秘密情報と保存先（KV）も増えるためです。
+- Access の設定（ユーザーの作業。[setup.md 11章](../setup.md#11-スマホの-claude-から使う)）: 今のアプリで Managed OAuth を ON にし、転送先には、ポータルの管理画面の転送先（dashboard callback URL）だけを許可します（`localhost`・`127.0.0.1` は許可しない）。トークンの有効期限は既定（15 分）のまま、更新できる期間（Grant session duration）は 1 か月（AU-2 と同じ）にします。期間が切れると、ポータルのサーバーが「Sync required」になるので、管理画面でログインし直します。
+- **ポータルの「Require user auth」は OFF にします**（2026-12-05 のユーザーの回答）。ポータルにログインした人は、管理者（自分）が 1 回ログインした資格情報で `/mcp` を呼びます。**Why**: 使うのは自分だけなので、ポータルとカレンダーで 2 回ログインせずに済むためです。ポータルの Access のポリシーが、自分のメールアドレスだけを通すことが前提です（ほかの人を通すと、その人も自分の資格情報でカレンダーを使えてしまう）。
+- **`/mcp` も、ブラウザの他サイトからのリクエストを断ります**: `Origin` があって `APP_ORIGIN` と違う、または `Sec-Fetch-Site` があって `same-origin` でないときは 403。`Content-Type: application/json` でなければ 415。**Why**: ブラウザには Access のログインの Cookie があるので、悪いサイトから `/mcp` に書き込まれるのを防ぐためです。ポータルはブラウザではないので、これらのヘッダーを付けません。
 - 応答のヘッダーは、API と同じです（[10.3](#103-その他の対策)）。断った理由は、確認の名前だけを Worker のログ（`[mcp]`）に残し、値・トークン・JWT は出しません。
 - PC 用（やめるまで）: MCP サーバーは、すべてのリクエストにサービストークンのヘッダーを付け、Worker は `common_name` で通します。サービストークンで入ってきたリクエストだけ、`/api/*` で `Sec-Fetch-Site` を確かめません（サービストークンは、ブラウザのログイン状態とは別の鍵のため）。接続先は `https://` だけで、`fetch` は転送を追いません。
 

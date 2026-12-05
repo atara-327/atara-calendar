@@ -250,13 +250,13 @@
 
 ## 11. スマホの Claude から使う
 
-Worker の `/mcp`（[設計書 13章](design/design.md#13-claude-連携mcp)）を、claude.ai のコネクタとして足します。設定する値は[設計書 13.2](design/design.md#132-認証と他サイトからのリクエストの確認)に従います。
+Worker の `/mcp`（[設計書 13章](design/design.md#13-claude-連携mcp)）を、既存の MCP サーバーポータル（`mcp.ataraman.com`）に足します。ポータルは、すでに claude.ai のコネクタとして足してあるので、claude.ai での作業はありません。設定する値は[設計書 13.2](design/design.md#132-認証と他サイトからのリクエストの確認)に従います。
 
 ### 11.1 Access で Managed OAuth を ON にする（`/mcp` の PR をマージする前に）
 
 1. Zero Trust の **Access controls → Applications** で、`atara-calendar`（ドメインが `calendar.ataraman.com`）の **Edit** を開く。
 2. **Advanced settings** で **Managed OAuth** を ON にし、次のようにして保存する。
-   - **Allowed redirect URIs**: `https://claude.ai/api/mcp/auth_callback` だけ。
+   - **Allowed redirect URIs**: まだ空のまま（11.2 で入れる）。
    - **Allow localhost clients**・**Allow loopback clients**: OFF。
      - **Why**: 使わない転送先を許すと、ほかのプログラムが、自分のアカウントでログインを求められるようになるためです。
    - **Access token lifetime**: 既定（15 分）のまま。**Grant session duration**: 1 か月（選べなければ、選べるいちばん長い値）。
@@ -264,11 +264,16 @@ Worker の `/mcp`（[設計書 13章](design/design.md#13-claude-連携mcp)）�
 3. ブラウザのシークレットウィンドウで `https://calendar.ataraman.com` を開き、今までどおり Google のログイン画面が出ることを確かめる。
    - **Why**: Managed OAuth は、ブラウザ以外への応答（転送 → 401）を変えます。画面のログインが変わっていないことを、先に確かめるためです。
 
-### 11.2 claude.ai にコネクタを足す（`/mcp` の PR をマージした後）
+### 11.2 ポータルにカレンダーのサーバーを足す（`/mcp` の PR をマージした後）
 
-1. PC のブラウザで claude.ai を開き、**設定 → コネクタ → カスタムコネクタを追加**を選ぶ。
-2. 名前は `atara-calendar`、URL は `https://calendar.ataraman.com/mcp` にする。サインインは OAuth、OAuth のクライアントは自動登録にする。
-3. 追加すると、Google のログインが開くので、自分のアカウントでログインする。
-4. スマホの Claude アプリで、「来週の予定を教えて」と頼み、予定が返ることを確かめる。
+1. Zero Trust の **Access controls → MCP Portals → MCP servers** で、**Add MCP server** を選ぶ。
+   - 名前は `atara-calendar`、**Server ID** は `calendar`、**HTTP URL** は `https://calendar.ataraman.com/mcp`。
+   - **OAuth credentials** は **Automatic (recommended)**。
+2. 画面に出る **dashboard callback URL** を、11.1 の **Allowed redirect URIs** に入れて保存する（これだけを入れる）。
+   - **Why**: ポータルが、カレンダーにログインしに来るときの戻り先です。入れないと、ログインが失敗します。
+3. **Save and connect server** を押し、開いた Google のログインで、自分のアカウントでログインする。状態が **Ready** になるのを待つ。
+4. 既存のポータルの **Edit** で、このサーバーを足し、**Require user auth** を OFF にして保存する。
+   - **Why**: 使うのは自分だけなので、ポータルのログインだけで使えるようにするためです。ポータルの Access のポリシーが、自分のメールアドレスだけを通していることを確かめてください。
+5. スマホの Claude アプリで、「来週の予定を教えて」と頼み、予定が返ることを確かめる。
 - ツールが失敗するときは、Cloudflare の **Workers & Pages → atara-calendar → Logs**（リアルタイムのログ）で、`[mcp]` で始まるログ（断った確認の名前）を見てください。
-- ログインできたのにツールが出ないときは、Cloudflare の **Security → Bots** で、AI のボットを止める設定が ON になっていないかを見てください（Anthropic のサーバーからの接続が止められるため）。
+- サーバーの状態が **Sync required** になったら（Grant session duration が切れたとき）、**MCP servers** でサーバーの三点メニューから、ログインし直してください。

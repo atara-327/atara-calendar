@@ -26,7 +26,7 @@ const CLIENT_ERROR_MESSAGES: Record<ApiErrorKind, string> = {
 };
 
 const AUTH_MESSAGE =
-  'カレンダーに入れませんでした。claude.ai のコネクタなら、つなぎ直してください。PC の拡張機能なら、Client ID と Client Secret（Cloudflare のサービストークン）を確かめてください';
+  'カレンダーに入れませんでした。MCP サーバーポータルなら、Cloudflare の MCP Portals で、カレンダーのサーバーにログインし直してください。PC の拡張機能なら、Client ID と Client Secret（Cloudflare のサービストークン）を確かめてください';
 
 /** 書き込みではない呼び出し（読み取り）の失敗。送り直しをしていないので、そのまま伝える。 */
 export function describeFailure(failure: ApiFailure): string {
