@@ -2,7 +2,7 @@
 
 | 項目 | 内容 |
 | --- | --- |
-| 版 | 3.18（確定。変更は[changelog.md](changelog.md)） |
+| 版 | 3.19（確定。変更は[changelog.md](changelog.md)） |
 | 作成日 | 2026-10-19 |
 | 元にした要件 | [要件定義書 v1.13](../requirements/requirements.md) |
 
@@ -80,13 +80,12 @@
 atara-calendar/
 ├─ src/
 │  ├─ shared/        画面・Worker・MCP が共有するコード
-│  ├─ worker/        Cloudflare Worker（api/・db/・notify/・cron.ts・認証）
+│  ├─ worker/        Cloudflare Worker（api/・db/・notify/・mcp/・cron.ts・認証）
 │  ├─ sw/            Service Worker（14章）。rules.ts が判断、sw.ts がイベントの受け取り
 │  └─ client/        画面（React。month/・day/・form/・sidebar/・sync/・emoji/）
-├─ mcp/             MCP のツール（Worker の `/mcp` と PC 用が共有）と、PC 用の入口（13章）
 ├─ migrations/       D1 のテーブル定義と、最初から入れる行（4.2）
 ├─ public/           そのまま配信するファイル（静的ファイルのヘッダー `_headers`・マニフェスト・アイコン `icons/`）
-├─ scripts/          開発用のスクリプト（天文計算のデータの生成・MCP のビルド・アイコンの PNG の生成）
+├─ scripts/          開発用のスクリプト（天文計算のデータの生成・アイコンの PNG の生成）
 ├─ vite-plugins/     Vite のプラグイン（絵文字の画像の生成［11.1］・`sw.js` の生成［14.2］）
 ├─ third_party/      配布物に含める、第三者のライセンス全文
 ├─ test/fixtures/    テストの正解データ（内閣府の祝日一覧・国立天文台の暦要項）
@@ -652,7 +651,7 @@ https://calendar.ataraman.com/day/2026-10-19
 | ログイン方法 | Google |
 | 許可するユーザー | 自分の Gmail アドレス1つだけ |
 | ログインの有効期限 | 1か月（AU-2。Access で選べる最大値） |
-| MCP 用 | Managed OAuth を ON にする（[13.2](#132-認証と他サイトからのリクエストの確認)）。PC 用は、やめるまで、サービストークンも許可する |
+| MCP 用 | Managed OAuth を ON にする（[13.2](#132-認証と他サイトからのリクエストの確認)）。サービストークンは作らない |
 
 ### 10.2 Worker 側の確認（二重の守り）
 
@@ -660,7 +659,7 @@ Access を通ったリクエストには、Access が署名した JWT（`Cf-Acce
 
 1. JWT の署名が、自分の Access の公開鍵で正しく検証できるか（RS256 だけ。期限のない JWT は受け付けない）
 2. JWT の発行元（`iss`）と宛先（`aud`）が、このアプリのものか
-3. JWT のメールアドレスが、許可したアドレスと同じか（大文字小文字は区別しない）。サービストークンの場合は、`common_name`（Client ID）が、許可した ID と同じか（サービストークンの JWT には `email` が付かないため。許可する ID が未設定なら、一切通さない）
+3. JWT のメールアドレスが、許可したアドレスと同じか（大文字小文字は区別しない。メールアドレスのない JWT は通さない）
 
 どれか1つでも満たさなければ 403 を返します。
 
@@ -676,7 +675,7 @@ Access を通ったリクエストには、Access が署名した JWT（`Cf-Acce
 | 入力チェック | API で Zod を使い、型・長さ・形式を確認する | MCP など画面以外から来る入力も、DB に入る前に止めるため |
 | SQL | プレースホルダ（`?`）を使い、文字列をつなげて SQL を作らない | SQL インジェクションを防ぐため |
 | URL 欄 | `http://` と `https://` で始まるものだけをリンクにする | `javascript:` で始まる URL を押したときに、スクリプトが実行されるのを防ぐため |
-| 他サイトからのリクエスト | API は、すべてのメソッドで、`Sec-Fetch-Site` が `same-origin` でなければ（ないときも）403。`GET`・`HEAD` 以外は、本文の有無に関係なく `Content-Type: application/json` でなければ 415。サービストークン（PC 用の MCP）だけは、`Sec-Fetch-Site` を確かめない。`/mcp` の確認は [13.2](#132-認証と他サイトからのリクエストの確認) | 他のサイトから、ログイン状態を悪用して書き込まれたり、読み取られたりするのを防ぐため |
+| 他サイトからのリクエスト | API は、すべてのメソッドで、`Sec-Fetch-Site` が `same-origin` でなければ（ないときも）403。`GET`・`HEAD` 以外は、本文の有無に関係なく `Content-Type: application/json` でなければ 415。例外はない。`/mcp` の確認は [13.2](#132-認証と他サイトからのリクエストの確認) | 他のサイトから、ログイン状態を悪用して書き込まれたり、読み取られたりするのを防ぐため |
 | API の応答のヘッダー | `X-Content-Type-Options: nosniff`、`Cache-Control: no-store`、`Referrer-Policy: no-referrer`（エラーにも付ける） | 応答を別の種類として解釈されたり、予定のデータがキャッシュや履歴に残ったりするのを防ぐため |
 | CSP ヘッダー | 自分のドメインのスクリプト・スタイル・画像・フォント・通信だけを許す（`data:` の画像も許さない）。`object-src 'none'`、`frame-ancestors 'none'`、`base-uri` と `form-action` は自分のドメインだけ | 万一 XSS があっても、被害を広げないため |
 
@@ -692,7 +691,6 @@ Access を通ったリクエストには、Access が署名した JWT（`Cf-Acce
 | --- | --- | --- |
 | `DISCORD_WEBHOOK_URL` | 通知先の Webhook URL（ログに出さない。未設定なら、通知は送らない） | Secrets |
 | `ALLOWED_EMAIL` | ログインを許可するメールアドレス | Secrets（リポジトリにメールアドレスを残さないため） |
-| `ALLOWED_SERVICE_TOKEN_ID` | 許可するサービストークンの Client ID | Secrets |
 | `ACCESS_TEAM_DOMAIN` | Access のチーム名のドメイン（`<チーム名>.cloudflareaccess.com`。`https://` は付けない） | `wrangler.jsonc` の `vars`（秘密ではない） |
 | `ACCESS_AUD` | Access アプリの宛先 ID | 同上 |
 | `APP_ORIGIN` | 通知の文面の、リンクの頭（[9.4](#94-通知の文面)）。`/mcp` の `Origin` の確認と、中で呼ぶ API の宛先（[13.1](#131-構成)・[13.2](#132-認証と他サイトからのリクエストの確認)） | 同上 |
@@ -992,8 +990,8 @@ Cloudflare Access（Managed OAuth）──(JWT)── Worker の /mcp ──(同
 - **今の Worker に `POST /mcp` を足し、既存の Cloudflare の MCP サーバーポータルに、サーバー（Server ID は `calendar`）として足します**（2026-12-05 のユーザーの指示）。**Why**: スマホのアプリは、claude.ai に足したコネクタしか使えず、ポータルは、すでにコネクタとして足してあるためです。ツールの名前には、頭に Server ID が付きます（`calendar_list_events` など）。別の Worker にしないのは、デプロイ先と合鍵が増えるためです。`/mcp` も、`/api/*` と同じく、画面のファイルより先に Worker が受けます（`wrangler.jsonc` の `run_worker_first`。そうしないと、画面の `index.html` が返るため）。
 - **状態を持たない形にします**（MCP の Streamable HTTP。セッションの id を使わず、リクエストごとにサーバーを作り、応答は JSON で返す）。`GET`・`DELETE` は 405 です。**Why**: ツールは 1 回の呼び出しで終わり、サーバーから送る知らせもないので、状態を置く場所（Durable Objects）が要らないためです。
 - **ツールは、API を呼ぶだけで、判定を持ちません**（[P1](#p1)）。API は、ネットワークを通さず、同じ Worker の `app.fetch` で呼びます。受け取ったリクエストの JWT（`Cf-Access-Jwt-Assertion`）を付け、`Sec-Fetch-Site: same-origin` を付けます。**Why**: 画面と同じ入口（認証・入力の確認）を通すので、判定を書き写さずに済むためです。**Why ハンドラを直接呼ばないのか**: 認証と入力の確認を飛ばす道が、もう 1 つできるためです。**Why 自分の URL に `fetch` しないのか**: もう一度 Access を通るので合鍵が要り、待ち時間も増えるためです。
-- コードは、PC 用と共通の部分（ツール・スキーマ・文言・API の呼び方）を `mcp/` に置き、Worker の入口を `src/worker/mcp.ts` に置きます。
-- **PC 用（Claude Desktop の拡張機能 `.mcpb` とサービストークン）は、スマホから使えると確かめたあと、別の PR でやめます**（2026-12-03 のユーザーの回答）。**Why**: 同じ機能を 2 つ保つ手間と、長く有効な合鍵が PC に残る心配がなくなるためです。PC の Claude も、同じポータルを使えます。
+- コードは `src/worker/mcp/` に置きます。
+- **PC の Claude も、同じポータルを使います**（入口を 1 つにして、保つ手間と合鍵を増やさないため）。
 
 ### 13.2 認証と、他サイトからのリクエストの確認
 
@@ -1002,7 +1000,6 @@ Cloudflare Access（Managed OAuth）──(JWT)── Worker の /mcp ──(同
 - **ポータルの「Require user auth」は OFF にします**（2026-12-05 のユーザーの回答）。ポータルにログインした人は、管理者（自分）が 1 回ログインした資格情報で `/mcp` を呼びます。**Why**: 使うのは自分だけなので、ポータルとカレンダーで 2 回ログインせずに済むためです。ポータルの Access のポリシーが、自分のメールアドレスだけを通すこと（サービストークンを通す Service Auth の規則も入れない）が前提です。**Why**: OFF にすると、カレンダーを守るのはポータルのポリシーだけになるためです（Worker の確認は、管理者の資格情報の email を見るので、ほかの人やトークンを見分けられない）。ポータルに足したサーバー自身の Access のポリシーも、自分のメールアドレスだけにします（二重の守り）。
 - **`/mcp` も、ブラウザの他サイトからのリクエストを断ります**: `Origin` があって `APP_ORIGIN` と違う、または `Sec-Fetch-Site` があって `same-origin` でないときは 403。`Content-Type: application/json` でなければ 415。**Why**: ブラウザには Access のログインの Cookie があるので、悪いサイトから `/mcp` に書き込まれるのを防ぐためです。ポータルはブラウザではないので、これらのヘッダーを付けません。
 - 応答のヘッダーは、API と同じです（[10.3](#103-その他の対策)）。断った理由は、確認の名前だけを Worker のログ（`[mcp]`）に残し、値・トークン・JWT は出しません。
-- PC 用（やめるまで）: MCP サーバーは、すべてのリクエストにサービストークンのヘッダーを付け、Worker は `common_name` で通します。サービストークンで入ってきたリクエストだけ、`/api/*` で `Sec-Fetch-Site` を確かめません（サービストークンは、ブラウザのログイン状態とは別の鍵のため）。接続先は `https://` だけで、`fetch` は転送を追いません。
 
 ### 13.3 ツール
 
@@ -1024,13 +1021,11 @@ Cloudflare Access（Managed OAuth）──(JWT)── Worker の /mcp ──(同
 
 - `editedAt` は、画面と同じ時計です（[6.4](#64-食い違ったときsy-3)）。新しい行の id は、MCP サーバーが UUID で作ります。
 - **通信の失敗と 5xx は、同じ依頼（同じ id・`newId`・`editedAt`）で 1 回だけ送り直します**。**Why**: 1 回目が保存されたのに応答だけが失われたとき、Claude が新しい依頼として作り直すと、予定が 2 つできるからです。同じ依頼なら、2 回目はサーバーが `stale` で捨てます。読み取りは送り直しません。
-- 応答は、Claude が利用者に伝えられる短い日本語にします（`mcp/messages.ts`）。
+- 応答は、Claude が利用者に伝えられる短い日本語にします（`src/worker/mcp/messages.ts`）。
 
 ### 13.5 実装の細部
 
 - **CPU 時間**: `/mcp` の 1 回は、JWT の確認と API の呼び出し（1〜2 回）を含みます。`list_events` と `create_workspace` は、ワークスペースの名前を得るために `GET /api/changes?since=0`（すべての行）も読むので、データが増えるほど重くなります。使い始めたら、本番の CPU 時間（[受け入れ確認 3章](../acceptance.md#3-本番の-cpu-時間)と同じ画面）が 10ms に近くないかを見ます。
-- **PC 用のビルド**（やめるまで）: `npm run build:mcp` が 1 つの JS ファイルにまとめ、`npm run pack:mcpb` が `.mcpb` を作ります。`npm run build` にも `build:mcp` を入れます（MCP のビルドが壊れたことに、CI で気づくため）。成果物はコミットしません。
-- **PC 用の設定**（やめるまで）: 環境変数 `ATARA_CALENDAR_BASE_URL`・`CF_ACCESS_CLIENT_ID`・`CF_ACCESS_CLIENT_SECRET`（`manifest.json` の `user_config` から渡す）。
 - **`create_event` は、省略した項目を初期値で補います**（Claude に、毎回すべての項目を渡させないため）。`update_event` で終日かどうかを変えて、通知の分を書かないときも、変更後の初期値を補います（画面と同じ。[11.4](#114-フォームev-14tb-12)）。
 
 ---
