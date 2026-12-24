@@ -28,7 +28,7 @@ export const MIN_ITEM_HEIGHT = 15 * PX_PER_MINUTE;
 export const TWO_LINE_HEIGHT = 30 * PX_PER_MINUTE;
 
 /** 空いているところをタップしたときの、開始の時刻の単位（分。DV-3）。 */
-export const TAP_SNAP_MINUTES = 15;
+export const TAP_SNAP_MINUTES = 30;
 
 /** 最初に表示する位置が決まらないとき（他の日で、タイムラインに項目がない）の、時刻（分）。8:00。 */
 export const FALLBACK_TOP_MINUTE = 8 * 60;
@@ -76,7 +76,7 @@ export function shouldPlace(previous: PlacedState | null, current: PlacedState):
 
 /**
  * 空いているところをタップしたときの、開始の時刻。タイムラインの上端からの距離（px）を、
- * 15 分単位に切り下げる。23:30 をタップしたら、23:30（1 時間の項目は、翌日の 0:30 まで。TB-6）。
+ * 30 分単位に切り下げる。23:30 をタップしたら、23:30（1 時間の項目は、翌日の 0:30 まで。TB-6）。
  * 範囲の外（上端より上・下端より下）は、端に寄せる。
  */
 export function tapStartTime(offsetY: number): string {
