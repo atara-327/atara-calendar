@@ -62,10 +62,10 @@ describe('空いているところをタップしたときの、開始の時刻'
     expect(tapStartTime(0)).toBe('00:00');
   });
 
-  it('15 分単位に切り下げる（8:59 のあたりは 8:45）', () => {
-    expect(tapStartTime(h(8, 59))).toBe('08:45');
-    expect(tapStartTime(h(9, 14))).toBe('09:00');
-    expect(tapStartTime(h(9, 15))).toBe('09:15');
+  it('30 分単位に切り下げる（8:59 のあたりは 8:30）', () => {
+    expect(tapStartTime(h(8, 59))).toBe('08:30');
+    expect(tapStartTime(h(9, 29))).toBe('09:00');
+    expect(tapStartTime(h(9, 30))).toBe('09:30');
   });
 
   it('1 時間 60px なので、距離（px）は、分と同じ', () => {
@@ -78,13 +78,13 @@ describe('空いているところをタップしたときの、開始の時刻'
 
   it('23:30 のあたりは 23:30（日をまたぐ 1 時間のブロックにしてよい）', () => {
     expect(tapStartTime(h(23, 30))).toBe('23:30');
-    expect(tapStartTime(h(23, 59))).toBe('23:45');
+    expect(tapStartTime(h(23, 59))).toBe('23:30');
   });
 
-  it('範囲の外は、端に寄せる（上端より上は 0:00、下端より下は 23:45）', () => {
+  it('範囲の外は、端に寄せる（上端より上は 0:00、下端より下は 23:30）', () => {
     expect(tapStartTime(-20)).toBe('00:00');
-    expect(tapStartTime(1440)).toBe('23:45');
-    expect(tapStartTime(2000)).toBe('23:45');
+    expect(tapStartTime(1440)).toBe('23:30');
+    expect(tapStartTime(2000)).toBe('23:30');
   });
 });
 

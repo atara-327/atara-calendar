@@ -179,7 +179,7 @@ export function DayView({ date }: { date: DateStr }) {
     },
   };
 
-  // 空いているところ（項目と線の外。track そのもの）をタップしたら、その時刻（15 分単位に切り下げ）から
+  // 空いているところ（項目と線の外。track そのもの）をタップしたら、その時刻（30 分単位に切り下げ）から
   // 1 時間のタイムブロックを作るフォームを開く。最初の読み込みが終わるまでは、何もしない
   // （( + ) が押せないのと同じ理由。AddEntryButton.tsx）。
   const onTrackClick = (event: MouseEvent<HTMLDivElement>) => {

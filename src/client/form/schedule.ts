@@ -87,7 +87,7 @@ export function nextFullHour(nowMs: number): StartPoint {
 
 /**
  * start から始まる、1 時間の時間指定の、開始と終了。終了は、日付をまたいでもよい（23:30 なら、翌日の 0:30。TB-6）。
- * start の時刻は 'HH:MM'（日表示のタップは、15 分単位に切り下げて渡す。設計書 11.3）。
+ * start の時刻は 'HH:MM'（日表示のタップは、30 分単位に切り下げて渡す。設計書 11.3）。
  */
 export function scheduleFromStart(start: StartPoint): Schedule {
   const end = fromAbsoluteMinutes(
